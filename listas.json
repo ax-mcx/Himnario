@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "nota": "Listas del equipo. Se publican junto con la app: todos las ven al abrir el cancionero. Solo llevan nombres de cantos y tonos, nunca la letra.",
+  "listas": [
+    {
+      "fecha": "2026-11-29",
+      "items": [
+        { "t": "Vuelvo a mi hogar", "tono": "Em", "sec": "A" },
+        { "t": "Todo su pueblo aclame al Rey", "tono": "Em", "sec": "A" },
+        { "t": "Porque grande es Jehová", "tono": "Em", "sec": "A" },
+        { "t": "Aplaudid", "tono": "Em", "sec": "A" },
+        { "t": "Yo tengo gozo", "tono": "Em", "sec": "A" },
+        { "t": "Ya viene la recompensa", "tono": "Em", "sec": "A" },
+        { "t": "Aceite fresco", "tono": "Dm", "sec": "A" },
+        { "t": "Vino nuevo (hay alegría en la casa)", "tono": "Dm", "sec": "A", "n": "solo puente" },
+        { "t": "Ante el rey", "tono": "Dm", "sec": "A", "n": "solo coro" },
+        { "t": "Como el ciervo brama", "tono": "C", "sec": "D" },
+        { "t": "Poderoso Dios", "tono": "C", "sec": "D" },
+        { "t": "Cuán grande es Dios", "tono": "C", "sec": "D" },
+        { "t": "Viene el día", "tono": "Am", "sec": "O" }
+      ],
+      "privilegios": {}
+    }
+  ]
+}
