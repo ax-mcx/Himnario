@@ -1,6 +1,6 @@
 // Cancionero · Área de alabanza — funciona sin internet.
 // Guarda la app en el teléfono la primera vez que se abre. Los cantos NO viajan por aquí: se importan aparte.
-var VERSION = 'cancionero-v7';
+var VERSION = 'cancionero-v8';
 var SHELL = ['./', 'index.html', 'app.css', 'app.js', 'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', function (e) {
@@ -17,7 +17,7 @@ self.addEventListener('fetch', function (e) {
   var url = new URL(req.url);
   if (url.origin !== location.origin) return;
   // las listas del equipo: primero internet (para ver la más nueva) y, sin conexión, la última guardada
-  if (/listas\.json$/.test(url.pathname)) {
+  if (/(listas|cantos\.cifrado)\.json$/.test(url.pathname)) {
     e.respondWith(fetch(req).then(function (res) {
       if (res && res.ok) { var copy = res.clone(); caches.open(VERSION).then(function (c) { c.put(req, copy); }); }
       return res;

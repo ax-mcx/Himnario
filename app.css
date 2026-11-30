@@ -428,3 +428,8 @@ body.pres .stage-exit { display: none; }
 .mrow .btn { flex: 1; }
 .cch small { font-weight: 400; font-size: 10px; color: var(--mut); }
 @media (hover: hover) { .mstep:hover { border-color: var(--mut); } }
+
+/* ================= abrir los cantos con contraseña ================= */
+details.alt { margin-top: 18px; border-top: .75px solid var(--line); padding-top: 12px; }
+details.alt summary { cursor: pointer; color: var(--mut); font-size: 14px; min-height: 36px; display: flex; align-items: center; }
+details.alt ol { margin: 10px 0 12px; }

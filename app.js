@@ -128,6 +128,41 @@
     if (!doc && window.CANTOS_PRELOAD) doc = window.CANTOS_PRELOAD;   // solo para pruebas
     if (doc) setSongs(doc);
   }
+  /* ---------- cantos cifrados: se abren con la contraseña del grupo y quedan guardados en el dispositivo ---------- */
+  function b2u(b) { var s = atob(b), a = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return a; }
+  function u2b(a) { var s = ''; for (var i = 0; i < a.length; i += 8192) s += String.fromCharCode.apply(null, a.subarray(i, i + 8192)); return btoa(s); }
+  function normPass(p) { return String(p || '').trim().toLowerCase().replace(/\s+/g, '-'); }
+  function hasCrypto() { return !!(window.crypto && crypto.subtle && window.TextEncoder); }
+  function fetchPkg() { return fetch('cantos.cifrado.json', { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw new Error('red'); return r.json(); }); }
+  function decryptPkg(pkg, key) { return crypto.subtle.decrypt({ name: 'AES-GCM', iv: b2u(pkg.iv) }, key, b2u(pkg.data)).then(function (buf) { return JSON.parse(new TextDecoder().decode(buf)); }); }
+  function installDoc(doc, pkg, rawKey) {
+    if (!LS.set('cantos', doc)) throw new Error('espacio');
+    LS.set('ckey', { k: rawKey, gen: pkg.gen }); setSongs(doc);
+  }
+  function unlock(pass) {
+    if (!hasCrypto()) { state.msg = 'Este navegador no puede abrir los cantos protegidos. Abre el enlace en Safari.'; render(); return; }
+    state.msg = 'Abriendo los cantos…'; render();
+    fetchPkg().then(function (pkg) {
+      return crypto.subtle.importKey('raw', new TextEncoder().encode(normPass(pass)), 'PBKDF2', false, ['deriveKey']).then(function (km) {
+        return crypto.subtle.deriveKey({ name: 'PBKDF2', salt: b2u(pkg.salt), iterations: pkg.iter, hash: 'SHA-256' }, km, { name: 'AES-GCM', length: 256 }, true, ['decrypt']);
+      }).then(function (key) {
+        return decryptPkg(pkg, key).then(function (doc) {
+          return crypto.subtle.exportKey('raw', key).then(function (raw) { installDoc(doc, pkg, u2b(new Uint8Array(raw))); state.msg = 'Listo: ' + state.total + ' cantos guardados en este teléfono.'; render(); });
+        }, function () { state.msg = 'La contraseña no es correcta. Revisa que esté igual a como te la mandaron.'; render(); });
+      });
+    }).catch(function (e) { state.msg = e && e.message === 'espacio' ? 'No hay espacio en el teléfono para guardar los cantos.' : 'No pude descargar los cantos. Revisa tu internet e inténtalo de nuevo.'; render(); });
+  }
+  // si el área publicó cantos nuevos, se bajan solos (con la llave que ya quedó guardada)
+  function refreshCantos(verbose) {
+    var ck = LS.get('ckey', null);
+    if (!ck || !hasCrypto() || navigator.onLine === false) { if (verbose) toast('Estos cantos se importaron desde un archivo; no se actualizan solos.'); return; }
+    fetchPkg().then(function (pkg) {
+      if (pkg.gen === ck.gen) { if (verbose) toast('Ya tienes la versión más reciente.'); return; }
+      return crypto.subtle.importKey('raw', b2u(ck.k), 'AES-GCM', false, ['decrypt']).then(function (key) { return decryptPkg(pkg, key); }).then(function (doc) {
+        installDoc(doc, pkg, ck.k); toast('Cantos actualizados'); if (!$('.sheet-bg')) render();
+      });
+    }).catch(function () { if (verbose) toast('No pude actualizar. Revisa tu internet.'); });
+  }
   function importFile(file) {
     var r = new FileReader();
     r.onload = function () {
@@ -760,10 +795,12 @@
   }
 
   function importCard() {
-    return '<div class="card"><h2>Importar los cantos</h2><p>Los cantos no están en internet: viajan en un archivo que te manda el área y se guardan solo en este dispositivo.</p>' +
-      '<ol><li>Guarda el archivo <b>cantos.json</b> (en iPhone o iPad, en la app Archivos).</li><li>Toca el botón y elígelo.</li></ol>' +
-      '<label class="btn">Elegir cantos.json<input id="file" type="file" style="display:none"></label>' +
-      (state.msg ? '<p class="msg">' + esc(state.msg) + '</p>' : '') + '</div>';
+    return '<div class="card"><h2>Abrir los cantos</h2><p>Las letras no están a la vista de todos: se abren con la contraseña del grupo y se guardan solo en este dispositivo. Solo se pide la primera vez.</p>' +
+      '<input id="pw" class="search" type="password" placeholder="Contraseña del grupo" autocomplete="off" autocapitalize="none" spellcheck="false">' +
+      '<p style="margin:12px 0 0"><button class="btn" data-act="unlock">Cargar los cantos</button></p>' +
+      (state.msg ? '<p class="msg">' + esc(state.msg) + '</p>' : '') +
+      '<details class="alt"><summary>¿Prefieres importar un archivo?</summary><ol><li>Guarda el archivo <b>cantos.json</b> (en iPhone o iPad, en la app Archivos).</li><li>Toca el botón y elígelo.</li></ol>' +
+      '<label class="btn ghost">Elegir cantos.json<input id="file" type="file" style="display:none"></label></details></div>';
   }
 
   /* --- canto --- */
@@ -1374,12 +1411,14 @@
     var b = sheet('<h2>Ajustes</h2><div class="lbl">Modo</div>' + opts('tema', state.theme, [['dark', 'Nocturno'], ['light', 'Claro'], ['auto', 'Automático']]) +
       '<div class="lbl">Cantos</div><p class="mut" style="margin:0 0 10px;font-size:14px">' + (state.total ? state.total + ' cantos guardados en este dispositivo.' : 'Todavía no hay cantos.') + '</p>' +
       '<label class="btn ghost" style="width:100%;margin-bottom:10px">Importar cantos.json<input id="file2" type="file" style="display:none"></label>' +
+      (LS.get('ckey', null) ? '<button class="btn ghost" style="width:100%;margin-bottom:10px" data-actualizar>Buscar actualización de los cantos</button>' : '') +
       (state.total ? '<button class="btn danger" style="width:100%;margin-bottom:10px" data-borrar>Borrar los cantos de este dispositivo</button>' : '') +
       '<p class="mut" style="font-size:12px;margin:10px 0 14px">Cancionero · Área de alabanza · versión 6. Funciona sin internet en iPhone, iPad y computadora. Tu lista y tus tonos se guardan solo en este dispositivo. En teclado: <b>/</b> buscar, <b>+ −</b> tono, <b>0</b> original, <b>N</b> notas, <b>E</b> escenario, <b>S</b> lista, <b>[ ]</b> anterior o siguiente, <b>R</b> recursos, <b>C</b> círculo de quintas, <b>M</b> metrónomo. En la presentación de la lista: <b>→ ←</b>, <b>Espacio</b> o un pedal Bluetooth pasan la página y cambian de canto, y <b>/</b> busca.</p><button class="btn ghost close" data-close>Cerrar</button>');
     b.addEventListener('click', function (e) {
       var t = e.target, a;
       if ((a = t.getAttribute('data-tema'))) { state.theme = a; save(); b.remove(); render(); sheetAjustes(); }
-      else if (t.hasAttribute('data-borrar')) { if (confirm('¿Borrar los cantos guardados en este dispositivo? Podrás volver a importarlos.')) { LS.del('cantos'); state.songs = []; state.byId = {}; state.total = 0; b.remove(); render(); } }
+      else if (t.hasAttribute('data-borrar')) { if (confirm('¿Borrar los cantos guardados en este dispositivo? Podrás volver a importarlos.')) { LS.del('cantos'); LS.del('ckey'); state.songs = []; state.byId = {}; state.total = 0; b.remove(); render(); } }
+      else if (t.hasAttribute('data-actualizar')) { b.remove(); refreshCantos(true); }
       else if (t.hasAttribute('data-close')) b.remove();
     });
     var f = $('#file2', b); if (f) f.addEventListener('change', function () { if (f.files && f.files[0]) { b.remove(); importFile(f.files[0]); } });
@@ -1426,6 +1465,7 @@
     else if (a === 'star') keepScroll(function () { var nid = Number(id), k = state.list.indexOf(nid); if (k >= 0) { state.list.splice(k, 1); delete state.sec[nid]; } else state.list.push(nid); save(); });
     else if (a === 'vaciar') { if (confirm('¿Vaciar la lista del domingo?')) { clearCurrent(); save(); render(); } }
     else if (a === 'listas') go('/listas');
+    else if (a === 'unlock') { var pw = $('#pw'); if (pw && pw.value.trim()) unlock(pw.value); else { state.msg = 'Escribe la contraseña del grupo.'; render(); } }
     else if (a === 'metronomo') { go('/metronomo'); }
     else if (a === 'nuevo') go('/nuevo');
     else if (a === 'presentar') presStart();
@@ -1558,6 +1598,7 @@
   });
   document.addEventListener('keydown', function (e) {
     var t = e.target, tag = (t && t.tagName) || '', typing = tag === 'INPUT' || tag === 'TEXTAREA';
+    if (e.key === 'Enter' && t && t.id === 'pw') { e.preventDefault(); doAct('unlock'); return; }
     if (e.key === 'Escape') {
       var sh = $('.sheet-bg'); if (sh) { sh.remove(); return; }
       if (state.stage || state.pres) { doAct('salir-escenario'); return; }
@@ -1606,6 +1647,7 @@
   loadSongs();
   render();
   loadPub();
+  refreshCantos(false);
   try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
     window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
