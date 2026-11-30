@@ -287,7 +287,6 @@ body.haspanel .song { padding-bottom: calc(50vh + 120px); }
   body.haspanel .song { padding-bottom: 150px; }
   .pb { padding: 6px 22px 28px; }
 }
-body.stage .panel { display: none; }
 @media print { .panel { display: none !important; } }
 /* ================= acordes que se tocan, piano y jazz ================= */
 .ck { cursor: pointer; border-radius: 4px; padding: 0 .08em; margin: 0 -.08em; -webkit-user-select: none; user-select: none; }
@@ -433,3 +432,75 @@ body.pres .stage-exit { display: none; }
 details.alt { margin-top: 18px; border-top: .75px solid var(--line); padding-top: 12px; }
 details.alt summary { cursor: pointer; color: var(--mut); font-size: 14px; min-height: 36px; display: flex; align-items: center; }
 details.alt ol { margin: 10px 0 12px; }
+
+/* ================= versión 7: menú, barra de herramientas, en vivo, barras de desplazamiento ================= */
+/* barras de desplazamiento finas y discretas (nada de barras blancas) */
+* { scrollbar-width: thin; scrollbar-color: var(--cardl) transparent; }
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--cardl); border-radius: 4px; }
+::-webkit-scrollbar-thumb:hover { background: var(--mut); }
+::-webkit-scrollbar-corner { background: transparent; }
+
+.menubtn { height: 44px; padding: 0 14px; border-radius: 22px; font-size: 14px; color: var(--mut); display: inline-flex; align-items: center; gap: 6px; }
+.menubtn:active { background: var(--btn); }
+@media (hover: hover) { .menubtn:hover { background: var(--btn); color: var(--fg); } }
+.mitem { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; text-align: left; padding: 13px 2px; border-bottom: .75px solid var(--line); }
+.mitem .serif { font-size: 21px; }
+.mitem small { font-size: 13px; color: var(--mut); }
+@media (hover: hover) { .mitem:hover .serif { text-decoration: underline; text-underline-offset: 4px; } }
+
+/* barra inferior: el canto se desvanece en vez de cortarse de golpe */
+.tools { box-shadow: 0 -1px 0 var(--line); }
+.tools:before { content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: 34px; background: linear-gradient(to bottom, rgba(0, 0, 0, 0), var(--bg)); pointer-events: none; }
+.tools { --tw: 1; }
+.tools .wrap { max-width: 720px; padding: 8px 8px calc(8px); }
+.trow { display: flex; align-items: stretch; gap: 6px; width: 100%; }
+.trow .tb { flex: 1 1 0; min-width: 0; padding: 0 2px; }
+.trow .tb.key { flex: 1.5 1 0; }
+.tb small { font-size: 9px; letter-spacing: .02em; white-space: nowrap; }
+.tb.txt { font-size: 14px; }
+.tb.txt small { margin-top: 3px; }
+.tb:disabled { opacity: .3; }
+@media (min-width: 560px) { .tb small { font-size: 10px; letter-spacing: .1em; } .trow { gap: 8px; } .tools .wrap { padding: 10px 12px; } }
+
+/* en vivo: arriba el siguiente canto (grande), abajo el tono y las herramientas */
+.tools.live .wrap { padding-top: 8px; }
+.tools.live .trow.nav { margin-bottom: 6px; }
+.tools.live .trow.nav .tb { min-height: 58px; }
+.tb.pnav.prev { flex: 0 0 22%; font-size: 20px; }
+.tb.pnav.next { flex: 1 1 0; align-items: flex-start; text-align: left; padding: 8px 14px; background: var(--fg); color: var(--bg); gap: 2px; }
+.tb.pnav.next small { color: var(--bg); opacity: .65; margin: 0; font-size: 10px; letter-spacing: .14em; }
+.tb.pnav.next b { font-weight: 400; font-size: 19px; line-height: 1.15; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tb.pnav.next span { font-family: Arial, sans-serif; font-size: 11px; opacity: .65; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.tb.pnav.next.end { background: var(--btn); color: var(--mut); }
+.tb.pnav.next.end small { color: var(--mut); }
+.tools.live .trow:not(.nav) .tb { min-height: 46px; }
+body.pres { --tools-h: 128px; }
+body.pres .song { padding-bottom: 190px; }
+body.haspanel.pres .song { padding-bottom: calc(50vh + 170px); }
+.presbar .pb-x { width: auto; padding: 0 14px; font-size: 14px; }
+.presbar .pb-t { text-align: left; }
+.presbar .pb-s { height: 46px; }
+@media (min-width: 900px) {
+  body.haspanel .presbar { right: 420px; }
+  body.haspanel.pres .song { padding-bottom: 190px; }
+}
+
+/* panel de recursos: pestañas en cuadrícula, sin barra deslizable */
+.opt.tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; overflow: visible; }
+.opt.tabs button { flex: none; min-width: 0; min-height: 38px; padding: 0 4px; font-size: 13px; }
+
+/* grados */
+.grs { margin: 6px 0 0; }
+.gr { display: flex; gap: 14px; padding: 12px 0; border-bottom: .75px solid var(--line); }
+.grn { width: 46px; flex: none; text-align: center; }
+.grn .serif { font-size: 24px; display: block; line-height: 1.1; }
+.grn small { display: block; font-size: 11px; color: var(--mut); margin-top: 3px; letter-spacing: .06em; }
+.grb { flex: 1; min-width: 0; }
+.grc { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
+.grf { font-size: 14px; color: var(--mut); line-height: 1.45; }
+.grf b { color: var(--fg); font-weight: 700; }
+.mood { display: inline-block; font-size: 10px; letter-spacing: .14em; text-transform: uppercase; border: 1px solid var(--fg); border-radius: 12px; padding: 2px 9px; margin-right: 6px; color: var(--fg); }
+.tools.live .wrap { flex-direction: column; }
+@media (max-width: 400px) { .tb small { font-size: 8px; letter-spacing: 0; } }

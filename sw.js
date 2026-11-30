@@ -1,6 +1,6 @@
 // Cancionero · Área de alabanza — funciona sin internet.
 // Guarda la app en el teléfono la primera vez que se abre. Los cantos NO viajan por aquí: se importan aparte.
-var VERSION = 'cancionero-v8';
+var VERSION = 'cancionero-v9';
 var SHELL = ['./', 'index.html', 'app.css', 'app.js', 'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', function (e) {
