@@ -671,3 +671,12 @@ body.hascinta .song { padding-bottom: calc(var(--tools-h) + 190px); }
 .instt { color: var(--fg); border-color: var(--fg); }
 .vi .ck { cursor: default; pointer-events: none; }
 .vi .ckhint { max-width: 38em; }
+
+/* elegir instrumento al entrar */
+.pick { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 200; background: var(--bg); color: var(--fg); overflow: auto; -webkit-overflow-scrolling: touch; padding: calc(env(safe-area-inset-top) + 28px) 20px 40px; }
+.pickin { max-width: 520px; margin: 0 auto; }
+.pkg { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 8px 0 6px; }
+.pk { border: 1px solid var(--line); border-radius: 10px; padding: 14px; text-align: left; min-height: 68px; background: var(--card); color: var(--fg); }
+.pk b { display: block; font-size: 19px; font-weight: 400; }
+.pk small { display: block; color: var(--mut); font-size: 12px; margin-top: 3px; }
+.pk.on { border-color: var(--fg); }

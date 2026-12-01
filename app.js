@@ -6,8 +6,18 @@
   /* ---------- versión para vientos: la misma app, con las notas del compendio en lugar de los acordes ---------- */
   var VI = window.APP_MODE === 'vientos', NS = window.APP_NS || '';
   // instrumento: las notas del compendio están escritas para sax alto (Mi♭); w = semitonos del sonido real a lo escrito; off = semitonos desde lo escrito para sax alto
-  var VINST = { alto: { n: 'Sax alto', t: 'Mi♭', w: 9, off: 0 }, trompeta: { n: 'Trompeta', t: 'Si♭', w: 2, off: 5 }, concierto: { n: 'Concierto', t: 'Do', w: 0, off: 3 } };
-  var VINST_ORDER = ['alto', 'trompeta', 'concierto'];
+  var VINST = { alto: { n: 'Sax alto', t: 'Mi♭', w: 9, off: 0 }, tenor: { n: 'Sax tenor', t: 'Si♭', w: 2, off: 5 }, soprano: { n: 'Sax soprano', t: 'Si♭', w: 2, off: 5 }, trompeta: { n: 'Trompeta', t: 'Si♭', w: 2, off: 5 }, flauta: { n: 'Flauta', t: 'Do', w: 0, off: 3 }, concierto: { n: 'Concierto', t: 'Do', w: 0, off: 3 } };
+  var VINST_ORDER = ['alto', 'tenor', 'soprano', 'trompeta', 'flauta'];
+  // instrumento que eligió la persona (compartido por las dos versiones): piano, guitarra y bajo abren los acordes; los vientos abren las notas en su tono
+  var INSTR = {
+    piano: { n: 'Piano o teclado', d: 'Acordes y cómo tocarlos', g: 'a' }, guitarra: { n: 'Guitarra', d: 'Letra con acordes', g: 'a' }, bajo: { n: 'Bajo', d: 'Letra con acordes', g: 'a' },
+    alto: { n: 'Sax alto', d: 'Notas en Mi♭', g: 'v' }, tenor: { n: 'Sax tenor', d: 'Notas en Si♭', g: 'v' }, soprano: { n: 'Sax soprano', d: 'Notas en Si♭', g: 'v' }, trompeta: { n: 'Trompeta', d: 'Notas en Si♭', g: 'v' }, flauta: { n: 'Flauta', d: 'Notas en Do', g: 'v' }
+  };
+  var G0 = '', NOREDIR = false;
+  try { G0 = localStorage.getItem('c_instr') || ''; NOREDIR = sessionStorage.getItem('c_noredir') === '1'; } catch (e) {}
+  if (!INSTR[G0]) G0 = '';
+  // quien ya eligió instrumento entra directo a su versión
+  if (G0 && !NOREDIR && (INSTR[G0].g === 'v') !== VI) { location.replace(VI ? '../' : 'vientos/'); return; }
 
   /* ---------- almacenamiento local ---------- */
   var LS = {
@@ -176,8 +186,8 @@
         return crypto.subtle.deriveKey({ name: 'PBKDF2', salt: b2u(pkg.salt), iterations: pkg.iter, hash: 'SHA-256' }, km, { name: 'AES-GCM', length: 256 }, true, ['decrypt']);
       }).then(function (key) {
         return decryptPkg(pkg, key).then(function (doc) {
-          return crypto.subtle.exportKey('raw', key).then(function (raw) { installDoc(doc, pkg, u2b(new Uint8Array(raw))); state.msg = 'Listo: ' + state.total + ' cantos guardados en este teléfono.'; render(); });
-        }, function () { state.msg = 'La contraseña no es correcta. Revisa que esté igual a como te la mandaron.'; render(); });
+          return crypto.subtle.exportKey('raw', key).then(function (raw) { installDoc(doc, pkg, u2b(new Uint8Array(raw))); try { localStorage.setItem('c_gpw', normPass(pass)); } catch (e) {} state.msg = 'Listo: ' + state.total + ' cantos guardados en este teléfono.'; render(); tryGoto(); });
+        }, function () { try { localStorage.removeItem('c_gpw'); } catch (e) {} state.msg = 'La contraseña no es correcta. Revisa que esté igual a como te la mandaron.'; render(); });
       });
     }).catch(function (e) { try { console.error(e); } catch (x) {} state.msg = e && e.message === 'espacio' ? 'No hay espacio en el teléfono para guardar los cantos.' : 'No pude descargar los cantos. Revisa tu internet e inténtalo de nuevo.'; render(); });
   }
@@ -409,7 +419,8 @@
         var o = actx.createOscillator(), g = actx.createGain();
         o.type = 'sine'; o.frequency.value = f * p[0]; o.connect(g); g.connect(master);
         var a = 0.2 * p[1] / Math.sqrt(mids.length);
-        g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(a, t + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+        // el acorde se sostiene casi todo su compás y se apaga al final, para que una progresión suene seguida y no a golpes sueltos
+        g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(a, t + 0.015); g.gain.exponentialRampToValueAtTime(a * 0.45, t + dur * 0.55); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
         o.start(t); o.stop(t + dur + 0.05);
       });
     });
@@ -835,8 +846,40 @@
   function setInst(k) {
     if (!VINST[k] || state.inst === k) return;
     state.inst = k; LS.set('inst', k);
+    if (INSTR[k]) { G0 = k; try { localStorage.setItem('c_instr', k); } catch (e) {} }
     if (state.rawDoc) setSongs(state.rawDoc);
     render();
+  }
+  /* --- elegir instrumento al entrar: acordes (piano, guitarra, bajo) o notas en tu tono (vientos) --- */
+  function showChooser(first) {
+    var old = $('.pick'); if (old) old.remove();
+    var el = document.createElement('div'); el.className = 'pick'; el.setAttribute('role', 'dialog');
+    function btn(k) { var x = INSTR[k]; return '<button class="pk' + (G0 === k ? ' on' : '') + '" data-pickinst="' + k + '"><b class="serif">' + esc(x.n) + '</b><small>' + esc(x.d) + '</small></button>'; }
+    el.innerHTML = '<div class="pickin"><div class="eyebrow">Área de alabanza</div><h1>¿Qué <i>tocas</i>?</h1><p class="sub">Elige tu instrumento y el cancionero se abre listo para ti. Lo puedes cambiar cuando quieras desde el menú.</p>' +
+      '<div class="lbl">Acordes</div><div class="pkg">' + ['piano', 'guitarra', 'bajo'].map(btn).join('') + '</div>' +
+      '<div class="lbl">Vientos · las notas en tu tono</div><div class="pkg">' + VINST_ORDER.map(btn).join('') + '</div>' +
+      '<p class="mut" style="font-size:13px;margin:14px 0 0">Las melodías de vientos vienen del compendio de saxofón alto y se pasan a tu instrumento.</p>' +
+      (first ? '' : '<button class="btn ghost" data-pickclose style="width:100%;margin-top:16px">Cancelar</button>') + '</div>';
+    document.body.appendChild(el);
+  }
+  function pickInst(k) {
+    var x = INSTR[k]; if (!x) return;
+    G0 = k; try { localStorage.setItem('c_instr', k); sessionStorage.removeItem('c_noredir'); } catch (e) {}
+    var o = $('.pick'); if (o) o.remove();
+    if (x.g === 'v') {
+      try { localStorage.setItem('v_inst', JSON.stringify(k)); } catch (e) {}
+      if (VI) { state.inst = k; if (state.rawDoc) setSongs(state.rawDoc); render(); } else location.href = 'vientos/';
+    } else {
+      if (VI) location.href = '../'; else render();
+    }
+  }
+  // al cambiar entre acordes y melodía desde un canto, la otra versión abre ese mismo canto
+  function tryGoto() {
+    var g = null; try { g = JSON.parse(sessionStorage.getItem('c_goto') || 'null'); } catch (e) {}
+    if (!g || !state.total) return;
+    try { sessionStorage.removeItem('c_goto'); } catch (e) {}
+    var m = findSong(g.t, g.a || '');
+    if (m) go('/c/' + m.id); else toast('Ese canto no está en esta versión');
   }
   function listHtml() {
     var q = norm(state.q).trim(), n = 0, out = '', last = '', r = route(), curId = r.name === 'c' ? r.id : '';
@@ -860,6 +903,7 @@
     h += '<div class="eyebrow">Área de alabanza' + (VI ? ' · Vientos' : '') + '</div><h1>' + (VI ? 'Cantos para <i>vientos</i>' : 'Nuestros <i>cantos</i>') + '</h1>';
     if (!state.total) return h + '<p class="sub">Todavía no hay cantos en este dispositivo.</p>' + importCard();
     if (VI) h += instBar();
+    else if (G0) h += '<div class="instbar"><span class="lbl">Tu instrumento</span><div class="chips"><button class="chip on" data-act="instrumento">' + esc(INSTR[G0].n) + ' ⇄</button></div></div>';
     var up = pubUpcoming();
     if (up) h += '<button class="card pubcard" data-go="g/' + esc(up.fecha) + '"><span class="eyebrow">Lista del equipo</span><span class="pubd serif">' + esc(dateLabel(up.fecha)) + '</span><span class="mut">' + (up.items || []).length + ' cantos · toca para verla</span></button>';
     var nl = validIds().length;
@@ -874,7 +918,7 @@
   function sheetMenu() {
     var it = function (act, t, d) { return '<button class="mitem" data-act="' + act + '"><span class="serif">' + t + '</span><small>' + d + '</small></button>'; };
     var b = sheet('<h2>Menú</h2><div class="lbl">Listas</div>' + it('armar', 'Armar lista', 'Elige la fecha y agrega los cantos por parte') + it('lista', 'Lista del domingo', 'Ver la lista, cambios de tono y presentarla') + it('listas', 'Listas anteriores', 'Las del equipo y las que guardaste') +
-      '<div class="lbl">Herramientas</div>' + it('practica', 'Práctica', 'Pad, escalas, modos y progresiones para improvisar') + it('metronomo', 'Metrónomo', 'Tempo, compás y TAP') + it('recursos', 'Recursos', 'Acordes, grados, escalas, modos y cántico nuevo') + it('circulo', 'Círculo de quintas', 'Tonos vecinos y relativas') + it('otra-app', VI ? 'Cancionero con acordes' : 'Versión para vientos', VI ? 'Letra con acordes, para teclado, guitarra y bajo' : 'Melodías para sax alto y trompeta') +
+      '<div class="lbl">Herramientas</div>' + it('practica', 'Práctica', 'Pad, escalas, modos y progresiones para improvisar') + it('metronomo', 'Metrónomo', 'Tempo, compás y TAP') + it('recursos', 'Recursos', 'Acordes, grados, escalas, modos y cántico nuevo') + it('circulo', 'Círculo de quintas', 'Tonos vecinos y relativas') + it('instrumento', 'Tu instrumento' + (G0 ? ': ' + esc(INSTR[G0].n) : ''), 'Cambia entre acordes y notas de vientos; se abre en tu tono') +
       '<button class="btn ghost close" data-close>Cerrar</button>');
     b.addEventListener('click', function (e) { var t = e.target; if (t.closest && t.closest('[data-act],[data-close]')) b.remove(); });
   }
@@ -920,6 +964,7 @@
     h += '<div class="wrap song"><h1>' + esc(s.titulo) + '</h1>';
     var vz = state.voz[s.id] || {};
     h += '<div class="tags"><span class="tag"><b>Tono ' + esc(kn) + '</b></span>';
+    h += '<button class="tag vzt" data-act="vista" title="Abrir este mismo canto en la otra versión">' + (VI ? 'Ver acordes' : 'Ver melodía') + ' ⇄</button>';
     if (VI) h += '<button class="tag vzt instt" data-act="inst" title="Cambiar de instrumento">' + esc(VINST[state.inst].n) + (s.wr && s.wr.length ? ' · lees en ' + esc(acc(viKey(s.wr[0], shift))) : '') + ' ⇄</button>';
     if (vz.h != null) h += '<button class="tag vzt' + (vz.h === shift ? ' on' : '') + '" data-vz="apply:h" title="Aplicar el tono de hombre">♂︎ ' + esc(vozKey(s, vz.h)) + '</button>';
     if (vz.m != null) h += '<button class="tag vzt' + (vz.m === shift ? ' on' : '') + '" data-vz="apply:m" title="Aplicar el tono de mujer">♀︎ ' + esc(vozKey(s, vz.m)) + '</button>';
@@ -1291,32 +1336,38 @@
   var padOut = null, padCur = null, plTimer = null, plBeat = 0, plIdx = -1;
   function pracRoot() { return PR.minor ? MIN_NAME[PR.idx] : MAJ_NAME[PR.idx]; }
   // el pad: notas largas y suaves (raíz, quinta y octava; con tercera o con segunda según el tipo)
-  function padNotes(r, minor, kind) {
-    var n = [36 + r, 48 + r, 55 + r];
+  // r = raíz del acorde; bass = nota del bajo si el acorde lleva «/» (D/F♯ suena con F♯ abajo y el acorde de D arriba)
+  function padNotes(r, minor, kind, bass) {
+    var b = bass == null ? r : bass, n = [36 + b, 48 + r, 55 + r];
     if (kind === 'acorde') n.push(60 + r + (minor ? 3 : 4)); else if (kind === 'sus2') n.push(62 + r);
     return n;
   }
-  function padFade() {
+  // el acorde que sale se apaga mientras el nuevo entra (cruce suave, sin hueco de silencio)
+  function padFade(when, dur) {
     if (!padCur || !actx) return;
-    var t = actx.currentTime, c = padCur; padCur = null;
-    try { c.g.gain.cancelScheduledValues(t); c.g.gain.setValueAtTime(Math.max(c.g.gain.value, 0.0001), t); c.g.gain.exponentialRampToValueAtTime(0.0001, t + 1.6); c.oscs.forEach(function (o) { o.stop(t + 1.8); }); } catch (e) {}
+    var t = when || actx.currentTime, d = dur || 1.2, c = padCur; padCur = null;
+    try {
+      var v = c.g.gain.value;
+      c.g.gain.cancelScheduledValues(t); c.g.gain.setValueAtTime(v, t); c.g.gain.linearRampToValueAtTime(0, t + d);
+      c.oscs.forEach(function (o) { o.stop(t + d + 0.15); });
+    } catch (e) {}
   }
-  function padSet(r, minor) {
+  function padSet(r, minor, bass) {
     var ac = audio(); if (!ac) return;
     if (!padOut) { padOut = ac.createGain(); padOut.connect(ac.destination); }
     padOut.gain.setTargetAtTime(PR.vol * 0.35, ac.currentTime, 0.05);
-    var t = ac.currentTime, g = ac.createGain(), lp = ac.createBiquadFilter(), oscs = [];
+    var t = ac.currentTime + 0.02, g = ac.createGain(), lp = ac.createBiquadFilter(), oscs = [], xf = padCur ? 0.9 : 1.2;
     lp.type = 'lowpass'; lp.frequency.value = 1100; lp.Q.value = 0.4;
-    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(1, t + 1.4);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(1, t + xf);
     g.connect(lp); lp.connect(padOut);
-    padNotes(r, minor, PR.pad).forEach(function (m) {
+    padNotes(r, minor, PR.pad, bass).forEach(function (m) {
       var f = 440 * Math.pow(2, (m - 69) / 12);
       [['sawtooth', -7, 0.12], ['triangle', 6, 0.3]].forEach(function (p) {
         var o = ac.createOscillator(), og = ac.createGain(); o.type = p[0]; o.frequency.value = f; o.detune.value = p[1]; og.gain.value = p[2] / 2.2;
         o.connect(og); og.connect(g); o.start(t); oscs.push(o);
       });
     });
-    padFade(); padCur = { g: g, oscs: oscs };
+    padFade(t, xf); padCur = { g: g, oscs: oscs };
   }
   function plClick(strong) {
     var ac = audio(); if (!ac) return; var o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime;
@@ -1336,7 +1387,7 @@
   function pracCur() { var l = pracList(); return l[Math.min(PR.prog, l.length - 1)]; }
   function plTick() {
     var p = pracCur(), b = plBeat % 4;
-    if (b === 0) { plIdx = (plIdx + 1) % p.ch.length; var c = p.ch[plIdx]; padSet(noteIdx(c.bass || c.r), c.tri === 'm' || c.tri === 'dim'); PR.on = true; }
+    if (b === 0) { plIdx = (plIdx + 1) % p.ch.length; var c = p.ch[plIdx]; padSet(noteIdx(c.r), c.tri === 'm' || c.tri === 'dim', c.bass ? noteIdx(c.bass) : null); PR.on = true; }
     if (PR.click) plClick(b === 0);
     plBeat++; plUi();
   }
@@ -2022,6 +2073,12 @@
     else if (a === 'circ-res') { state.res = { idx: state.ck.minor ? ckMinIdx(state.ck.k) : ckMajIdx(state.ck.k), minor: state.ck.minor }; save(); go('/recursos'); }
     else if (a === 'ajustes') sheetAjustes();
     else if (a === 'otra-app') location.href = VI ? '../' : 'vientos/';
+    else if (a === 'instrumento') showChooser(false);
+    else if (a === 'vista') {
+      var vs = state.byId[id];
+      try { if (vs) sessionStorage.setItem('c_goto', JSON.stringify({ t: vs.titulo, a: vs.autor || '' })); sessionStorage.setItem('c_noredir', '1'); } catch (e) {}
+      location.href = VI ? '../' : 'vientos/';
+    }
     else if (a === 'inst') keepScroll(function () { setInst(VINST_ORDER[(VINST_ORDER.indexOf(state.inst) + 1) % VINST_ORDER.length]); });
     else if (a === 'notas') sheetNotas();
     else if (a === 'notas-ciclo') { state.notation = state.notation === 'abc' ? 'num' : 'abc'; save(); keepScroll(function () {}); }
@@ -2256,7 +2313,15 @@
   loadSongs();
   // el tono guardado solo vale para los cantos de la lista del domingo; lo demás de versiones anteriores se descarta
   (function () { var ch = false; Object.keys(state.semis).forEach(function (k) { if (state.list.indexOf(Number(k)) < 0) { delete state.semis[k]; ch = true; } }); if (ch) save(); })();
+  // el instrumento se pregunta la primera vez; la otra versión abre con la misma contraseña, sin pedirla de nuevo
+  document.addEventListener('click', function (e) {
+    var t = e.target && e.target.closest ? e.target.closest('[data-pickinst],[data-pickclose]') : null; if (!t) return;
+    if (t.hasAttribute('data-pickclose')) { var o = $('.pick'); if (o) o.remove(); return; }
+    pickInst(t.getAttribute('data-pickinst'));
+  });
   render();
+  if (!G0) showChooser(true);
+  if (!state.total) { var gp = ''; try { gp = localStorage.getItem('c_gpw') || ''; } catch (e) {} if (gp && hasCrypto() && !(window.CANTOS_PRELOAD)) unlock(gp); } else tryGoto();
   loadPub();
   refreshCantos(false);
   try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
