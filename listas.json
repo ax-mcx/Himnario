@@ -3,6 +3,24 @@
   "nota": "Listas del equipo. Se publican junto con la app: todos las ven al abrir el cancionero. Solo llevan nombres de cantos y tonos, nunca la letra.",
   "listas": [
     {
+      "fecha": "2026-12-06",
+      "items": [
+        { "t": "Desierto en paraíso", "tono": "Gm", "sec": "A", "n": "EBH" },
+        { "t": "Cantad a Jehová", "tono": "Gm", "sec": "A", "n": "EBH" },
+        { "t": "Celebremos al Rey", "tono": "Gm", "sec": "A", "n": "Mahanaim H." },
+        { "t": "Gózate", "tono": "Gm", "sec": "A", "n": "Nuevo Pacto" },
+        { "t": "Jehová Gibbor", "tono": "Gm", "sec": "A", "a": "Jorge", "n": "Jorge J." },
+        { "t": "Jehová Gibbor", "tono": "Gm", "sec": "A", "a": "Ebenezer", "n": "EBH" },
+        { "t": "Abrió el mar", "tono": "Gm", "sec": "A", "n": "EBH · Gm a Am" },
+        { "t": "La mesa", "tono": "Am", "sec": "A", "n": "Mario R." },
+        { "t": "Beso tus pies", "tono": "C", "sec": "D", "n": "New Wine" },
+        { "t": "Te adoro a ti", "tono": "C", "sec": "D", "n": "Miel SM" },
+        { "t": "Yeshua", "tono": "G", "sec": "D", "n": "Marcos B." },
+        { "t": "Gozo", "tono": "Bm", "sec": "O", "n": "EBH" }
+      ],
+      "privilegios": {}
+    },
+    {
       "fecha": "2026-11-29",
       "items": [
         { "t": "Vuelvo a mi hogar", "tono": "Em", "sec": "A" },

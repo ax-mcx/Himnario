@@ -3,11 +3,17 @@
 (function () {
   'use strict';
 
+  /* ---------- versión para vientos: la misma app, con las notas del compendio en lugar de los acordes ---------- */
+  var VI = window.APP_MODE === 'vientos', NS = window.APP_NS || '';
+  // instrumento: las notas del compendio están escritas para sax alto (Mi♭); w = semitonos del sonido real a lo escrito; off = semitonos desde lo escrito para sax alto
+  var VINST = { alto: { n: 'Sax alto', t: 'Mi♭', w: 9, off: 0 }, trompeta: { n: 'Trompeta', t: 'Si♭', w: 2, off: 5 }, concierto: { n: 'Concierto', t: 'Do', w: 0, off: 3 } };
+  var VINST_ORDER = ['alto', 'trompeta', 'concierto'];
+
   /* ---------- almacenamiento local ---------- */
   var LS = {
-    get: function (k, d) { try { var v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
-    set: function (k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } },
-    del: function (k) { try { localStorage.removeItem(k); } catch (e) {} }
+    get: function (k, d) { try { var v = localStorage.getItem(NS + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
+    set: function (k, v) { try { localStorage.setItem(NS + k, JSON.stringify(v)); return true; } catch (e) { return false; } },
+    del: function (k) { try { localStorage.removeItem(NS + k); } catch (e) {} }
   };
 
   var state = {
@@ -33,7 +39,8 @@
     pres: null,                             // modo presentación de la lista
     cs: null, trOpen: {}, pg: [],
     res: LS.get('res', { idx: 0, minor: false }), ck: LS.get('ck', { k: 0, minor: false }), from: null,
-    stage: false, wake: null, msg: ''
+    stage: false, wake: null, msg: '',
+    inst: VINST[LS.get('inst', 'alto')] ? LS.get('inst', 'alto') : 'alto', rawDoc: null   // vientos: instrumento elegido y los cantos tal como llegaron
   };
 
   /* ---------- música ---------- */
@@ -74,7 +81,7 @@
   }
 
   // acorde: raiz, sufijo, bajo -> texto transpuesto
-  var CHORD = /(^|[\s(\-–*])([A-G](?:#|b)?)((?:maj|min|dim|aug|sus|add|m|M|\+|#|b|[0-9])*)(?:\/([A-G](?:#|b)?))?(?=$|[\s)\-–,.*\/])/g;
+  var CHORD = /(^|[\s(\-–*])([A-G](?:#|b)?)((?:maj|min|dim|aug|sus|add|m|M|\+|#|b|[0-9])*)(?:\/([A-G](?:#|b)?))?(?=$|[\s)\-–,.*\/_´'’…])/g;
   function tx(text, ctx) {
     text = text.replace(/(^|[\s(])Add(\d)(?=$|[\s)])/g, '$1Aadd$2');   // "Add2" del Himnario = A add2
     return text.replace(CHORD, function (all, pre, root, suf, bass) {
@@ -87,7 +94,7 @@
     });
   }
   function ctxFor(song, shift, mode) {
-    var base = parseKey(song.tonos && song.tonos[0]);
+    var base = parseKey(VI && song.wr && song.wr.length ? song.wr[0] : song.tonos && song.tonos[0]);   // vientos: las notas se escriben según el instrumento
     var tonic = (base.idx + shift + 120) % 12;
     return mk(tonic, base.minor, shift, mode);
   }
@@ -102,6 +109,7 @@
   /* ---------- utilidades ---------- */
   function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
   function norm(s) { return String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase(); }
+  function sortKey(s) { return norm(s).replace(/^[^a-z0-9ñ]+/, ''); }   // el orden y las letras ignoran signos como ¿ o ¡
   function $(sel, el) { return (el || document).querySelector(sel); }
   function save() { LS.set('semis', state.semis); LS.set('lista', state.list); LS.set('theme', state.theme); LS.set('notation', state.notation); LS.set('size', state.size); LS.set('res', state.res); LS.set('ck', state.ck); LS.set('lsec', state.sec); LS.set('lhist', state.hist); LS.set('ldate', state.ldate); LS.set('fit', state.fit); LS.set('vstyle', state.vstyle); LS.set('lroles', state.roles); LS.set('lnotes', state.inotes); LS.set('voz', state.voz); LS.set('bpm', state.bpm); LS.set('metro', state.metro); }
 
@@ -112,15 +120,35 @@
   }
 
   /* ---------- cantos ---------- */
+  // vientos: pasa las notas (escritas para sax alto) al instrumento elegido; se hace al cargar y al cambiar de instrumento
+  function viKey(k, d) { var p = parseKey(k); return unacc(keyName((p.idx + d + 120) % 12, p.minor, { mode: 'abc' })); }
+  function viSong(s) {
+    var inst = VINST[state.inst] || VINST.alto, c = {}, k;
+    for (k in s) c[k] = s[k];
+    c.wr = (s.alto || []).map(function (a) { return viKey(a, inst.off); });   // tono escrito para este instrumento
+    if (!inst.off || !c.wr.length) return c;
+    var p = parseKey(c.wr[0]), ctx = mk(p.idx, p.minor, inst.off, 'abc');
+    var t1 = function (x) { return unacc(tx(x, ctx)); };
+    c.encabezado = (s.encabezado || []).map(t1);
+    c.cuerpo = (s.cuerpo || []).map(function (b) {
+      var n = {}, q; for (q in b) n[q] = b[q];
+      if (b.k === 'line' && b.c) n.t = b.t.replace(/\[([^\]]*)\]/g, function (m, g) { return '[' + t1(g) + ']'; });
+      else if (b.k === 'note') n.v = t1(b.v);
+      return n;
+    });
+    return c;
+  }
   function setSongs(doc) {
+    state.rawDoc = doc;
     var arr = (doc && doc.cantos) || [];
+    if (VI) arr = arr.map(viSong);
     // "Em, Fm, Gm" o "Gm – Am" vienen en un solo texto: se separan para que cada tono cuente
     arr.forEach(function (s) {
       var out = [];
       (s.tonos || []).forEach(function (t) { String(t).split(/\s*[,;–—]\s*|\s+-\s+/).forEach(function (p) { if (p.trim()) out.push(p.trim()); }); });
       s.tonos = out;
     });
-    state.songs = arr.slice().sort(function (a, b) { return norm(a.titulo).localeCompare(norm(b.titulo), 'es'); });
+    state.songs = arr.slice().sort(function (a, b) { return sortKey(a.titulo).localeCompare(sortKey(b.titulo), 'es'); });
     state.byId = {}; arr.forEach(function (s) { state.byId[s.id] = s; });
     state.total = arr.length;
   }
@@ -151,7 +179,7 @@
           return crypto.subtle.exportKey('raw', key).then(function (raw) { installDoc(doc, pkg, u2b(new Uint8Array(raw))); state.msg = 'Listo: ' + state.total + ' cantos guardados en este teléfono.'; render(); });
         }, function () { state.msg = 'La contraseña no es correcta. Revisa que esté igual a como te la mandaron.'; render(); });
       });
-    }).catch(function (e) { state.msg = e && e.message === 'espacio' ? 'No hay espacio en el teléfono para guardar los cantos.' : 'No pude descargar los cantos. Revisa tu internet e inténtalo de nuevo.'; render(); });
+    }).catch(function (e) { try { console.error(e); } catch (x) {} state.msg = e && e.message === 'espacio' ? 'No hay espacio en el teléfono para guardar los cantos.' : 'No pude descargar los cantos. Revisa tu internet e inténtalo de nuevo.'; render(); });
   }
   // si el área publicó cantos nuevos, se bajan solos (con la llave que ya quedó guardada)
   function refreshCantos(verbose) {
@@ -794,15 +822,29 @@
     return '<li><button class="row' + (String(s.id) === String(curId) ? ' cur' : '') + '" data-go="c/' + s.id + (inL ? '/l' : '') + '"><span class="t"><span class="name">' + esc(s.titulo) + '</span><span class="meta">' + esc(s.seccion) + (s.autor ? ' · ' + esc(s.autor) : '') + '</span></span>' + star + '<span class="tone">' + esc(acc(tone)) + (sh ? '<small>' + (sh > 0 ? '+' : '') + sh + '</small>' : '') + '</span></button></li>';
   }
   function chip(v, label) { return '<button class="chip' + (state.filter === v ? ' on' : '') + '" data-filter="' + esc(v) + '">' + esc(label) + '</button>'; }
-  function chipsHtml() { return chip('todos', 'Todos') + chip('Alabanza', 'Alabanza') + chip('Adoración', 'Adoración') + chip('lista', 'Lista (' + state.list.length + ')'); }
+  function chipsHtml() {
+    if (VI) return chip('todos', 'Todos') + chip('Júbilo', 'Júbilo') + chip('Adoración', 'Adoración') + chip('Ministración', 'Ministración') + chip('lista', 'Lista (' + state.list.length + ')');
+    return chip('todos', 'Todos') + chip('Alabanza', 'Alabanza') + chip('Adoración', 'Adoración') + chip('lista', 'Lista (' + state.list.length + ')');
+  }
+  // vientos: el instrumento (las notas se escriben distinto para cada uno)
+  function instBar() {
+    return '<div class="instbar"><span class="lbl">Tu instrumento</span><div class="chips">' + VINST_ORDER.map(function (k) {
+      return '<button class="chip' + (state.inst === k ? ' on' : '') + '" data-inst="' + k + '">' + esc(VINST[k].n) + '<small> ' + esc(VINST[k].t) + '</small></button>';
+    }).join('') + '</div></div>';
+  }
+  function setInst(k) {
+    if (!VINST[k] || state.inst === k) return;
+    state.inst = k; LS.set('inst', k);
+    if (state.rawDoc) setSongs(state.rawDoc);
+    render();
+  }
   function listHtml() {
     var q = norm(state.q).trim(), n = 0, out = '', last = '', r = route(), curId = r.name === 'c' ? r.id : '';
     state.songs.forEach(function (s) {
       if (state.filter === 'lista' && state.list.indexOf(s.id) < 0) return;
-      if (state.filter === 'Alabanza' && s.seccion !== 'Alabanza') return;
-      if (state.filter === 'Adoración' && s.seccion !== 'Adoración') return;
+      if (state.filter !== 'todos' && state.filter !== 'lista' && s.seccion !== state.filter) return;
       if (q && norm(s.titulo).indexOf(q) < 0 && !(s.autor && norm(s.autor).indexOf(q) >= 0)) return;
-      var L = norm(s.titulo).charAt(0).toUpperCase();
+      var L = sortKey(s.titulo).charAt(0).toUpperCase();
       if (!q && L !== last) { out += '<li class="letter" aria-hidden="true">' + esc(L) + '</li>'; last = L; }
       out += row(s, curId); n++;
     });
@@ -815,8 +857,9 @@
 
   function homeBody() {
     var h = '<div class="top"><svg class="ic" aria-label="Área de alabanza"><use href="#ic"/></svg><div class="top-actions"><button class="menubtn" data-act="menu" aria-label="Menú" title="Listas y herramientas">☰︎ Menú</button>' + helpBtn('page') + '<button class="iconbtn" data-act="ajustes" aria-label="Ajustes" title="Ajustes">⚙︎</button></div></div>';
-    h += '<div class="eyebrow">Área de alabanza</div><h1>Nuestros <i>cantos</i></h1>';
+    h += '<div class="eyebrow">Área de alabanza' + (VI ? ' · Vientos' : '') + '</div><h1>' + (VI ? 'Cantos para <i>vientos</i>' : 'Nuestros <i>cantos</i>') + '</h1>';
     if (!state.total) return h + '<p class="sub">Todavía no hay cantos en este dispositivo.</p>' + importCard();
+    if (VI) h += instBar();
     var up = pubUpcoming();
     if (up) h += '<button class="card pubcard" data-go="g/' + esc(up.fecha) + '"><span class="eyebrow">Lista del equipo</span><span class="pubd serif">' + esc(dateLabel(up.fecha)) + '</span><span class="mut">' + (up.items || []).length + ' cantos · toca para verla</span></button>';
     var nl = validIds().length;
@@ -831,12 +874,12 @@
   function sheetMenu() {
     var it = function (act, t, d) { return '<button class="mitem" data-act="' + act + '"><span class="serif">' + t + '</span><small>' + d + '</small></button>'; };
     var b = sheet('<h2>Menú</h2><div class="lbl">Listas</div>' + it('armar', 'Armar lista', 'Elige la fecha y agrega los cantos por parte') + it('lista', 'Lista del domingo', 'Ver la lista, cambios de tono y presentarla') + it('listas', 'Listas anteriores', 'Las del equipo y las que guardaste') +
-      '<div class="lbl">Herramientas</div>' + it('practica', 'Práctica', 'Pad, escalas, modos y progresiones para improvisar') + it('metronomo', 'Metrónomo', 'Tempo, compás y TAP') + it('recursos', 'Recursos', 'Acordes, grados, escalas, modos y cántico nuevo') + it('circulo', 'Círculo de quintas', 'Tonos vecinos y relativas') +
+      '<div class="lbl">Herramientas</div>' + it('practica', 'Práctica', 'Pad, escalas, modos y progresiones para improvisar') + it('metronomo', 'Metrónomo', 'Tempo, compás y TAP') + it('recursos', 'Recursos', 'Acordes, grados, escalas, modos y cántico nuevo') + it('circulo', 'Círculo de quintas', 'Tonos vecinos y relativas') + it('otra-app', VI ? 'Cancionero con acordes' : 'Versión para vientos', VI ? 'Letra con acordes, para teclado, guitarra y bajo' : 'Melodías para sax alto y trompeta') +
       '<button class="btn ghost close" data-close>Cerrar</button>');
     b.addEventListener('click', function (e) { var t = e.target; if (t.closest && t.closest('[data-act],[data-close]')) b.remove(); });
   }
   function placeholder() {
-    return '<div class="wrap song ph"><div class="eyebrow">Área de alabanza</div><h1>Elige un <i>canto</i></h1><p class="sub">Búscalo en la lista de la izquierda. Aquí verás la letra con los acordes.</p>' +
+    return '<div class="wrap song ph"><div class="eyebrow">Área de alabanza</div><h1>Elige un <i>canto</i></h1><p class="sub">Búscalo en la lista de la izquierda. Aquí verás la letra con ' + (VI ? 'las notas para tu instrumento.' : 'los acordes.') + '</p>' +
       '<div class="keys"><div class="lbl">Atajos del teclado</div><table><tr><td><kbd>/</kbd></td><td>Buscar</td></tr><tr><td><kbd>+</kbd> <kbd>−</kbd></td><td>Subir o bajar medio tono</td></tr><tr><td><kbd>0</kbd></td><td>Volver al tono original</td></tr><tr><td><kbd>N</kbd></td><td>Cambiar A B C, Do Re Mi y 1 4 5</td></tr><tr><td><kbd>E</kbd> <kbd>V</kbd></td><td>Modo en vivo (sigue la lista)</td></tr><tr><td><kbd>S</kbd></td><td>Agregar a la lista del domingo</td></tr><tr><td><kbd>[</kbd> <kbd>]</kbd></td><td>Canto anterior o siguiente</td></tr><tr><td><kbd>R</kbd> <kbd>C</kbd></td><td>Recursos (en el canto, abre el panel) y círculo de quintas</td></tr><tr><td><kbd>Esc</kbd></td><td>Cerrar o salir</td></tr></table></div></div>';
   }
 
@@ -870,12 +913,14 @@
     var shift = shiftOf(s.id), rr = route(), hym = !rr.lst;
     var ctx = ctxFor(s, shift, state.notation);
     var base = parseKey(s.tonos && s.tonos[0]);
+    var kn = VI ? keyTxt(kStart(s, shift)) : keyName(ctx.tonic, base.minor, ctx);   // vientos: el tono se dice en sonido real (concierto); abajo se ve cómo se lee en cada instrumento
     var inList = state.list.indexOf(s.id) >= 0;
     var org = state.origin || '', bk = /^#\/c\//.test(org) ? '' : org, bkLbl = bk === '#/lista' || (!bk && rr.lst) ? 'Lista del domingo' : /^#\/(g|h|x)\//.test(bk) || (!bk && rr.vl) ? 'Lista' : 'Cancionero';
     var h = '<div class="bar"><div class="wrap"><button class="back" data-act="volver">← ' + bkLbl + '</button><span class="barr"><button class="bartxt" data-act="ajustes-canto" title="Texto, modo y escenario">Aa</button><button class="iconbtn" data-act="star" aria-label="Lista del domingo" title="Agregar a la lista del domingo (S)">' + (inList ? '★︎' : '☆︎') + '</button></div></div>';
     h += '<div class="wrap song"><h1>' + esc(s.titulo) + '</h1>';
     var vz = state.voz[s.id] || {};
-    h += '<div class="tags"><span class="tag"><b>Tono ' + esc(keyName(ctx.tonic, base.minor, ctx)) + '</b></span>';
+    h += '<div class="tags"><span class="tag"><b>Tono ' + esc(kn) + '</b></span>';
+    if (VI) h += '<button class="tag vzt instt" data-act="inst" title="Cambiar de instrumento">' + esc(VINST[state.inst].n) + (s.wr && s.wr.length ? ' · lees en ' + esc(acc(viKey(s.wr[0], shift))) : '') + ' ⇄</button>';
     if (vz.h != null) h += '<button class="tag vzt' + (vz.h === shift ? ' on' : '') + '" data-vz="apply:h" title="Aplicar el tono de hombre">♂︎ ' + esc(vozKey(s, vz.h)) + '</button>';
     if (vz.m != null) h += '<button class="tag vzt' + (vz.m === shift ? ' on' : '') + '" data-vz="apply:m" title="Aplicar el tono de mujer">♀︎ ' + esc(vozKey(s, vz.m)) + '</button>';
     h += '<button class="tag vzt" data-act="voz" title="Tono de hombre y de mujer">Voz</button>';
@@ -888,7 +933,7 @@
     if (s.encabezado && s.encabezado.length) h += '<div class="notes">' + s.encabezado.map(function (l) { return '<div>' + esc(tx(l, ctx)) + '</div>'; }).join('') + '</div>';
 
     var cur = ctx;
-    h += '<p class="ckhint mut">Toca un acorde para ver cómo tocarlo en el piano.</p>';
+    h += VI ? '<p class="ckhint mut">Notas para ' + esc(VINST[state.inst].n.toLowerCase()) + ' (' + esc(VINST[state.inst].t) + '). Con − y + subes o bajas el tono. Cada línea de notas va sobre la letra, en el lugar donde entra.</p>' : '<p class="ckhint mut">Toca un acorde para ver cómo tocarlo en el piano.</p>';
     h += '<div class="songbody">';
     s.cuerpo.forEach(function (b) {
       if (b.k === 'label') h += '<div class="sec">' + esc(b.v) + '</div>';
@@ -906,7 +951,7 @@
 
     var delta = shift ? ((shift > 0 ? '+' : '') + shift) : 'original';
     var tone = '<button class="tb" data-act="down" aria-label="Bajar medio tono" title="Bajar medio tono (−)">−</button>' +
-      '<button class="tb key" data-act="reset" aria-label="Volver al tono original" title="Volver al tono original (0)">' + esc(keyName(ctx.tonic, base.minor, ctx)) + '<span class="delta">' + delta + '</span></button>' +
+      '<button class="tb key" data-act="reset" aria-label="Volver al tono original" title="Volver al tono original (0)">' + esc(kn) + '<span class="delta">' + delta + '</span></button>' +
       '<button class="tb" data-act="up" aria-label="Subir medio tono" title="Subir medio tono (+)">+</button>';
     var tools = '<button class="tb txt' + (state.panel === 'tempo' || mt.on ? ' on' : '') + '" data-act="tempo" title="Metrónomo (M)">♩︎<small>Tempo</small></button>' +
       '<button class="tb txt" data-act="notas" title="Cómo se escriben los acordes (N)">' + (state.notation === 'abc' ? 'C D E' : '1 4 5') + '<small>Notas</small></button>' +
@@ -971,7 +1016,7 @@
     return DIAS[d.getDay()] + ' ' + d.getDate() + ' de ' + MESES[d.getMonth()] + ' de ' + d.getFullYear();
   }
   function curDate() { return state.ldate || nextSundayISO(); }
-  function secOf(id) { var s = state.byId[id]; return state.sec[id] || (s && s.seccion === 'Adoración' ? 'D' : 'A'); }
+  function secOf(id) { var s = state.byId[id]; return state.sec[id] || (s && (s.seccion === 'Adoración' || s.seccion === 'Ministración') ? 'D' : 'A'); }
   function validIds() { return state.list.filter(function (id) { return state.byId[id]; }); }
   var SECS = ['A', 'D', 'O'], SEC_N = { A: 'Alabanza', D: 'Adoración', O: 'Ofrendas' };
   var ROLES = [['dir', 'Dirección'], ['vientos', 'Vientos'], ['bajo', 'Bajo'], ['bateria', 'Batería'], ['coro', 'Coro'], ['teclado', 'Teclado'], ['guitarra', 'Guitarra']];
@@ -1192,6 +1237,10 @@
     'cinta-nuevo': ['Cinta de progresiones', EXP_P('nuevo'), ['Elige una progresión y toca los acordes en ese orden, un acorde por compás.', '«Tu ejemplo» es la del equipo y «La fácil» usa el 1, el 4 y el 5.', '▶ la toca, 4 tiempos por acorde.']]
   };
   function EXP_P(k) { return EXP[k] ? EXP[k][1] : ''; }
+  if (VI) {
+    HELP.inicio = ['Cantos para vientos', 'Las melodías de los compendios de saxofón, con su letra.', ['Elige tu instrumento arriba: sax alto (Mi♭) o trompeta (Si♭). Las notas se escriben para ese instrumento. «Concierto» muestra el sonido real, para piano, flauta o violín.', 'El tono que se ve en cada canto es el de la banda (sonido real). Dentro del canto, «lees en…» dice el tono que te toca leer.', 'Júbilo, Adoración y Ministración son los tres compendios.', 'Toca un canto para abrirlo. Con ☰ Menú están las listas, el metrónomo y los recursos.']];
+    HELP.cancion = ['Dentro de un canto', 'Las notas de la melodía, colocadas sobre la letra donde entran.', ['La etiqueta con tu instrumento cambia entre sax alto, trompeta y concierto; las notas se vuelven a escribir solas.', '− y + suben o bajan medio tono y las notas se transponen.', '«Notas» cambia entre letras (A B C) y números de grado (1 2 3).', 'Los signos que acompañan a las notas (_, ´, x4) son los del compendio original.', 'Tempo es el metrónomo. En vivo: letra grande y el siguiente canto de la lista.']];
+  }
   function helpLegend(tag) {
     var h = '';
     if (tag === 'LEG_GR') {
@@ -1513,7 +1562,7 @@
   function todayISO() { return isoOf(new Date()); }
   function pubItems(l) {
     return (l.items || []).map(function (x) {
-      var s = findSong(x.t), sh = 0;
+      var s = findSong(x.t, x.a), sh = 0;
       if (s && x.tono) { var k = parseKey(x.tono), b = parseKey(s.tonos && s.tonos[0]); sh = (k.idx - b.idx + 12) % 12; if (sh > 6) sh -= 12; }
       return { id: s ? s.id : null, t: x.t, tono: x.tono || '', sh: sh, sec: SEC_N[x.sec] ? x.sec : 'A', n: x.n || '' };
     });
@@ -1523,7 +1572,7 @@
   function pubUpcoming() { var l = pubList().filter(function (x) { return x.fecha >= todayISO(); }).pop(); return l || null; }
   function loadPub() {
     try {
-      fetch('listas.json', { cache: 'no-cache' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
+      fetch(window.APP_LISTAS || 'listas.json', { cache: 'no-cache' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
         if (d && d.listas && JSON.stringify(d.listas) !== JSON.stringify(state.pub)) { state.pub = d.listas; LS.set('pubcache', d.listas); if (!$('.sheet-bg')) render(); }
       }).catch(function () {});
     } catch (e) {}
@@ -1602,9 +1651,9 @@
 
   /* --- pegar una lista (por ejemplo la que arma el líder) --- */
   function cleanQ(s) { return norm(s).replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim(); }
-  function findSong(q) {
+  function findSong(q, au) {
     var nq = cleanQ(q); if (!nq) return null;
-    var qw = nq.split(' '), best = null, bs = 0;
+    var qw = nq.split(' '), best = null, bs = 0, na = au ? cleanQ(au) : '';
     state.songs.forEach(function (s) {
       var nt = cleanQ(s.titulo), sc = 0;
       if (nt === nq) sc = 100;
@@ -1615,6 +1664,7 @@
         var tw = nt.split(' '), common = qw.filter(function (w) { return tw.indexOf(w) >= 0; }).length, r = common / Math.max(qw.length, tw.length);
         if (r >= 0.7) sc = 45 + 20 * r;
       }
+      if (sc && na && s.autor && cleanQ(s.autor).indexOf(na) >= 0) sc += 10;   // varias versiones del mismo canto: gana la del autor indicado en la lista
       if (sc > bs) { bs = sc; best = s; }
     });
     return bs >= 50 ? best : null;
@@ -1971,6 +2021,8 @@
     else if (a === 'panel-big') { state.panelBig = !state.panelBig; keepScroll(function () {}); }
     else if (a === 'circ-res') { state.res = { idx: state.ck.minor ? ckMinIdx(state.ck.k) : ckMajIdx(state.ck.k), minor: state.ck.minor }; save(); go('/recursos'); }
     else if (a === 'ajustes') sheetAjustes();
+    else if (a === 'otra-app') location.href = VI ? '../' : 'vientos/';
+    else if (a === 'inst') keepScroll(function () { setInst(VINST_ORDER[(VINST_ORDER.indexOf(state.inst) + 1) % VINST_ORDER.length]); });
     else if (a === 'notas') sheetNotas();
     else if (a === 'notas-ciclo') { state.notation = state.notation === 'abc' ? 'num' : 'abc'; save(); keepScroll(function () {}); }
     else if (a === 'ajustes-canto') sheetTexto();
@@ -2058,12 +2110,13 @@
     var q = $('#q'); if (q) q.addEventListener('input', function () { state.q = q.value; refreshList(); });
   }
   document.addEventListener('click', function (e) {
-    var el = e.target.closest ? e.target.closest('[data-go],[data-filter],[data-act],[data-mv],[data-rm],[data-rk],[data-rmode],[data-ck],[data-play],[data-ckapply],[data-ptab],[data-pr],[data-help],[data-add],[data-pk],[data-cintatab],[data-cs],[data-cp],[data-entk],[data-entm],[data-entd],[data-chord],[data-vstyle],[data-vplay],[data-seq],[data-pseq],[data-adj],[data-sw],[data-note],[data-vz],[data-vzs],[data-pjump],[data-mt],[data-mtb],[data-vl],[data-unstar]') : null;
+    var el = e.target.closest ? e.target.closest('[data-go],[data-filter],[data-act],[data-mv],[data-rm],[data-rk],[data-rmode],[data-ck],[data-play],[data-ckapply],[data-ptab],[data-pr],[data-help],[data-add],[data-pk],[data-cintatab],[data-cs],[data-cp],[data-entk],[data-entm],[data-entd],[data-chord],[data-vstyle],[data-vplay],[data-seq],[data-pseq],[data-adj],[data-sw],[data-note],[data-vz],[data-vzs],[data-pjump],[data-mt],[data-mtb],[data-vl],[data-unstar],[data-inst]') : null;
     if (!el) return;
     var r = route(), a;
     if ((a = el.getAttribute('data-unstar'))) { var uid = Number(a); keepScroll(function () { state.list = state.list.filter(function (x) { return x !== uid; }); delete state.sec[uid]; delete state.semis[uid]; delete state.inotes[uid]; save(); }); toast('Quitado de la lista'); return; }
     if ((a = el.getAttribute('data-vl'))) { if (r.name !== 'c') state.origin = location.hash || '#/'; state.vlist = state.vcur || []; go('/c/' + a + '/v'); return; }
-    if ((a = el.getAttribute('data-chord'))) { state.cs = { name: a, style: el.getAttribute('data-vs') || state.vstyle, kx: el.getAttribute('data-kx') || '' }; showChord(false); return; }
+    if ((a = el.getAttribute('data-inst'))) { setInst(a); return; }
+    if ((a = el.getAttribute('data-chord'))) { if (VI) return; state.cs = { name: a, style: el.getAttribute('data-vs') || state.vstyle, kx: el.getAttribute('data-kx') || '' }; showChord(false); return; }
     if ((a = el.getAttribute('data-vstyle'))) { if (state.cs) { state.cs.style = a; state.vstyle = a; save(); showChord(true); } return; }
     if (el.hasAttribute('data-vplay')) {
       var cc = state.cs && parseChord(state.cs.name);
@@ -2199,6 +2252,7 @@
   if (window.matchMedia) { try { window.matchMedia('(prefers-color-scheme: light)').addEventListener('change', function () { if (state.theme === 'auto') applyTheme(); }); } catch (e) {} }
 
   /* ---------- arranque ---------- */
+  if (VI) document.documentElement.classList.add('vi');
   loadSongs();
   // el tono guardado solo vale para los cantos de la lista del domingo; lo demás de versiones anteriores se descarta
   (function () { var ch = false; Object.keys(state.semis).forEach(function (k) { if (state.list.indexOf(Number(k)) < 0) { delete state.semis[k]; ch = true; } }); if (ch) save(); })();

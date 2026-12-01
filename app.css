@@ -663,3 +663,11 @@ body.hascinta .song { padding-bottom: calc(var(--tools-h) + 190px); }
 .vin { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .vin span { font-size: 10px; letter-spacing: .18em; text-transform: uppercase; color: var(--mut); margin-top: 4px; }
 .vin b { font-size: 15px; }
+/* --- versión para vientos --- */
+.instbar { margin: 16px 0 0; }
+.instbar .lbl { display: block; margin: 0 0 4px; }
+.instbar .chips { margin-top: 4px; }
+.chip small { font-size: .82em; opacity: .7; font-weight: 400; margin-left: 2px; }
+.instt { color: var(--fg); border-color: var(--fg); }
+.vi .ck { cursor: default; pointer-events: none; }
+.vi .ckhint { max-width: 38em; }
