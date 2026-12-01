@@ -529,14 +529,14 @@
     var h = '<p class="cap" style="margin-top:0">Cada acorde del tono tiene un grado. En números (botón Notas del canto) el tono menor cuenta desde su relativa mayor, por eso el i se escribe 6m.</p><div class="grs">';
     rows.forEach(function (r, k) {
       h += '<div class="gr"><div class="grn"><span class="serif">' + esc(r.roman) + '</span><small>' + esc(r.num) + '</small></div><div class="grb"><div class="grc">' + chordChip(r.root + r.tri, kk) + chordChip(r.root + r.sev, kk) + '</div>' +
-        '<div class="grf"><b>' + esc(info[k][0]) + '.</b> ' + esc(info[k][1]) + '</div></div></div>';
+        '<div class="grf"><span class="gic">' + ico((minor ? GR_IC_MIN : GR_IC_MAJ)[k], 18) + '</span><b>' + esc(info[k][0]) + '.</b> ' + esc(info[k][1]) + '</div></div></div>';
     });
     h += '</div><h2 style="font-size:20px;margin:22px 0 8px">Progresiones muy usadas</h2>';
     (minor ? PROG_G_MIN : PROG_G_MAJ).forEach(function (p) {
       var chs = p[0].map(function (d) { var r = rows[d - 1]; return minor && d === 5 ? { n: r.root, l: 'V' } : { n: r.root + r.tri, l: r.roman }; });
       h += '<div class="ot"><div class="otn">' + esc(chs.map(function (c) { return c.l; }).join(' – ')) + '</div><div class="otd">' + esc(p[1]) + '</div><div class="pch">' +
         chs.map(function (c, i) { return (i ? '<span class="ar">→</span>' : '') + chordChip(c.n, kk); }).join('') +
-        '<button class="play" data-seq="' + esc(chs.map(function (c) { return c.n; }).join('|')) + '" data-kx="' + kk.idx + ':' + (minor ? 1 : 0) + '">▶︎ Escuchar</button></div></div>';
+        '<button class="play" data-seq="' + esc(chs.map(function (c) { return c.n; }).join('|')) + '" data-beats="4" data-kx="' + kk.idx + ':' + (minor ? 1 : 0) + '">▶︎ Escuchar</button></div></div>';
     });
     return h;
   }
@@ -553,7 +553,7 @@
       var sel = (!minor && m.n === 'Jónico') || (minor && m.n === 'Eólico');
       var notes = notesOf(root, m.d), s = { semis: m.d.map(function (x) { return x[1]; }).concat([12]), ri: noteIdx(root) };
       h += '<div class="scl' + (sel ? ' sel' : '') + '"><div class="sh"><span class="sn">' + esc(m.n + (m.n === 'Jónico' ? ' (mayor)' : m.n === 'Eólico' ? ' (menor)' : '')) + '</span>' + playBtn(s) + '</div>' + noteChips(notes) + '<div class="fm">' + esc(formula(m.d)) + '</div>' +
-        '<div class="hint"><span class="mood">' + esc(m.b) + '</span> <b>Se siente:</b> ' + esc(m.s) + '<br><b>Qué provoca:</b> ' + esc(m.q) + (m.t ? '<br><b>Temática:</b> ' + esc(m.t) : '') + '<br>' + esc(m.u) + '</div></div>';
+        '<div class="hint"><span class="mood">' + ico(MODE_IC[m.n], 14) + esc(m.b) + '</span>' + dots(MODE_BR[m.n]) + ' <b>Se siente:</b> ' + esc(m.s) + '<br><b>Qué provoca:</b> ' + esc(m.q) + (m.t ? '<br><b>Temática:</b> ' + esc(m.t) : '') + '<br>' + esc(m.u) + '</div></div>';
     });
     return h + '<p class="cap">La temática es una sugerencia de uso, no el modo en que está escrito cada canto.</p>';
   }
@@ -683,13 +683,14 @@
     if (state.pkSong !== s.id) { state.pkSong = s.id; state.pk = 0; }
     var K = keys[Math.min(state.pk || 0, keys.length - 1)];
     var root = K.minor ? MIN_NAME[K.idx] : MAJ_NAME[K.idx], tab = state.panel;
-    if (['acordes', 'escalas', 'jazz', 'circulo', 'tempo'].indexOf(tab) < 0) tab = 'acordes';
-    var h = '<div class="panel' + (state.panelBig ? ' big' : '') + '"><div class="ph"><div class="phr"><span class="pt">Recursos en <b>' + esc(keyLabel(K.idx, K.minor)) + '</b></span><span class="phb"><button class="iconbtn sm" data-act="panel-big" aria-label="Agrandar o achicar" title="Agrandar o achicar">' + (state.panelBig ? '⌄' : '⌃') + '</button><button class="iconbtn sm" data-act="panel-close" aria-label="Cerrar" title="Cerrar (Esc)">✕︎</button></span></div>';
-    h += '<div class="opt tabs">' + [['acordes', 'Acordes'], ['escalas', 'Escalas'], ['jazz', 'Jazz'], ['circulo', 'Círculo'], ['tempo', 'Tempo']].map(function (t) { return '<button data-ptab="' + t[0] + '" class="' + (tab === t[0] ? 'on' : '') + '">' + t[1] + '</button>'; }).join('') + '</div>';
+    if (['acordes', 'escalas', 'jazz', 'circulo', 'tempo', 'pasar'].indexOf(tab) < 0) tab = 'acordes';
+    var h = '<div class="panel' + (state.panelBig ? ' big' : '') + '"><div class="ph"><div class="phr"><span class="pt">Recursos en <b>' + esc(keyLabel(K.idx, K.minor)) + '</b></span><span class="phb">' + helpBtn('tab', 'sm') + '<button class="iconbtn sm" data-act="panel-big" aria-label="Agrandar o achicar" title="Agrandar o achicar">' + (state.panelBig ? '⌄' : '⌃') + '</button><button class="iconbtn sm" data-act="panel-close" aria-label="Cerrar" title="Cerrar (Esc)">✕︎</button></span></div>';
+    h += '<div class="opt tabs">' + [['acordes', 'Acordes'], ['escalas', 'Escalas'], ['jazz', 'Jazz'], ['circulo', 'Círculo'], ['tempo', 'Tempo'], ['pasar', 'Entrar']].map(function (t) { return '<button data-ptab="' + t[0] + '" class="' + (tab === t[0] ? 'on' : '') + '">' + t[1] + '</button>'; }).join('') + '</div>';
     if (keys.length > 1) h += '<div class="pkeys"><span class="mut">Tono:</span>' + keys.map(function (x, i) { return '<button class="chip' + ((state.pk || 0) === i ? ' on' : '') + '" data-pk="' + i + '">' + esc(keyLabel(x.idx, x.minor)) + '</button>'; }).join('') + '</div>';
     h += '</div><div class="pb">';
     if (tab === 'jazz') h += jazzHtml(s, shift);
     else if (tab === 'tempo') h += metroHtml(s.id);
+    else if (tab === 'pasar') h += pasarHtml(s);
     else if (tab === 'escalas') h += scalesHtml(root, K.minor) + '<h2 style="font-size:20px;margin:22px 0 8px">Modos</h2>' + modesHtml(root, K.minor);
     else if (tab === 'circulo') {
       if (state.ckSong !== s.id) { state.ck = { k: ckPos(K.idx, K.minor), minor: K.minor }; state.ckSong = s.id; }
@@ -709,12 +710,15 @@
   function render() {
     applyTheme();
     var r = route(), wide = isWide(), main = '', html;
+    if (r.name !== 'practica') pracLeave();
     if (state.panel && state.cinta) state.cinta = null;   // el panel grande y la cinta no van juntos
     if (state.pres && r.name !== 'c') presCleanup();   // al salir del canto termina la presentación
     if (r.name !== 'c' || String(r.id) !== state.tmpId) { state.tmp = {}; state.tmpId = null; }   // el tono movido en el cancionero normal se regresa al salir del canto
     document.documentElement.style.setProperty('--fs', state.size + 'px');
     if (r.name === 'c' && state.byId[r.id]) main = viewSong(state.byId[r.id]);
     else if (r.name === 'lista') main = viewList();
+    else if (r.name === 'armar') main = viewArmar();
+    else if (r.name === 'practica') main = viewPractica();
     else if (r.name === 'listas') main = viewHist();
     else if (r.name === 'h') main = viewHistItem(r.id, 'h');
     else if (r.name === 'g') main = viewHistItem(r.id, 'g');
@@ -737,10 +741,15 @@
     document.body.classList.toggle('panelbig', !!state.panelBig);
     document.body.classList.toggle('haspanel', !!(state.panel && r.name === 'c'));
     document.body.classList.toggle('hascinta', !!(state.cinta && !state.panel && r.name === 'c'));
+    measureTools();
+    addHelpButtons();
+    if (r.name === 'practica') plUi();
     bind(r);
     if (r.name === 'c') { fitSong(); if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitSong); }
     if (r.name !== 'c' || !state.stage) wakeOff();
   }
+  // la altura real de la barra de abajo: la cinta y el panel se pegan justo arriba de ella, sin taparla
+  function measureTools() { var tl = $('.tools'); document.documentElement.style.setProperty('--tb', tl ? tl.offsetHeight + 'px' : '0px'); }
   // que cada renglón quepa completo: así los acordes nunca se separan de su sílaba al cambiar el ancho o el zoom
   function fitSong() {
     var b = $('.songbody'); if (!b) return;
@@ -805,11 +814,13 @@
   }
 
   function homeBody() {
-    var h = '<div class="top"><svg class="ic" aria-label="Área de alabanza"><use href="#ic"/></svg><div class="top-actions"><button class="menubtn" data-act="menu" aria-label="Menú" title="Listas y herramientas">☰︎ Menú</button><button class="iconbtn" data-act="ajustes" aria-label="Ajustes" title="Ajustes">⚙︎</button></div></div>';
+    var h = '<div class="top"><svg class="ic" aria-label="Área de alabanza"><use href="#ic"/></svg><div class="top-actions"><button class="menubtn" data-act="menu" aria-label="Menú" title="Listas y herramientas">☰︎ Menú</button>' + helpBtn('page') + '<button class="iconbtn" data-act="ajustes" aria-label="Ajustes" title="Ajustes">⚙︎</button></div></div>';
     h += '<div class="eyebrow">Área de alabanza</div><h1>Nuestros <i>cantos</i></h1>';
     if (!state.total) return h + '<p class="sub">Todavía no hay cantos en este dispositivo.</p>' + importCard();
     var up = pubUpcoming();
     if (up) h += '<button class="card pubcard" data-go="g/' + esc(up.fecha) + '"><span class="eyebrow">Lista del equipo</span><span class="pubd serif">' + esc(dateLabel(up.fecha)) + '</span><span class="mut">' + (up.items || []).length + ' cantos · toca para verla</span></button>';
+    var nl = validIds().length;
+    h += '<div class="armrow"><button class="armbtn" data-act="armar"><span class="ai">' + ico('list', 22) + '</span><span class="at"><b class="serif">Armar la lista</b><small>' + nl + (nl === 1 ? ' canto' : ' cantos') + ' · ' + esc(dateLabel(curDate()).replace(/^\S+ /, '').replace(' de 20', ' 20')) + '</small></span></button><button class="armbtn" data-act="practica"><span class="ai">' + ico('wave', 22) + '</span><span class="at"><b class="serif">Práctica</b><small>Pad, escalas y progresiones</small></span></button></div>';
     h += '<input id="q" class="search" type="search" placeholder="Buscar por nombre" value="' + esc(state.q) + '" autocomplete="off" autocapitalize="none" spellcheck="false">';
     h += '<div class="chips" id="chips">' + chipsHtml() + '</div>';
     h += '<ul class="list" id="list">' + listHtml() + '</ul>';
@@ -819,13 +830,13 @@
   // menú: las listas y las herramientas, fuera de la pantalla principal
   function sheetMenu() {
     var it = function (act, t, d) { return '<button class="mitem" data-act="' + act + '"><span class="serif">' + t + '</span><small>' + d + '</small></button>'; };
-    var b = sheet('<h2>Menú</h2><div class="lbl">Listas</div>' + it('lista', 'Lista del domingo', 'Armar la lista, cambios de tono y presentarla') + it('listas', 'Listas anteriores', 'Las del equipo y las que guardaste') +
-      '<div class="lbl">Herramientas</div>' + it('metronomo', 'Metrónomo', 'Tempo, compás y TAP') + it('recursos', 'Recursos', 'Acordes, grados, escalas, modos y cántico nuevo') + it('circulo', 'Círculo de quintas', 'Tonos vecinos y relativas') +
+    var b = sheet('<h2>Menú</h2><div class="lbl">Listas</div>' + it('armar', 'Armar lista', 'Elige la fecha y agrega los cantos por parte') + it('lista', 'Lista del domingo', 'Ver la lista, cambios de tono y presentarla') + it('listas', 'Listas anteriores', 'Las del equipo y las que guardaste') +
+      '<div class="lbl">Herramientas</div>' + it('practica', 'Práctica', 'Pad, escalas, modos y progresiones para improvisar') + it('metronomo', 'Metrónomo', 'Tempo, compás y TAP') + it('recursos', 'Recursos', 'Acordes, grados, escalas, modos y cántico nuevo') + it('circulo', 'Círculo de quintas', 'Tonos vecinos y relativas') +
       '<button class="btn ghost close" data-close>Cerrar</button>');
     b.addEventListener('click', function (e) { var t = e.target; if (t.closest && t.closest('[data-act],[data-close]')) b.remove(); });
   }
   function placeholder() {
-    return '<div class="wrap song"><div class="eyebrow">Área de alabanza</div><h1>Elige un <i>canto</i></h1><p class="sub">Búscalo en la lista de la izquierda. Aquí verás la letra con los acordes.</p>' +
+    return '<div class="wrap song ph"><div class="eyebrow">Área de alabanza</div><h1>Elige un <i>canto</i></h1><p class="sub">Búscalo en la lista de la izquierda. Aquí verás la letra con los acordes.</p>' +
       '<div class="keys"><div class="lbl">Atajos del teclado</div><table><tr><td><kbd>/</kbd></td><td>Buscar</td></tr><tr><td><kbd>+</kbd> <kbd>−</kbd></td><td>Subir o bajar medio tono</td></tr><tr><td><kbd>0</kbd></td><td>Volver al tono original</td></tr><tr><td><kbd>N</kbd></td><td>Cambiar A B C, Do Re Mi y 1 4 5</td></tr><tr><td><kbd>E</kbd> <kbd>V</kbd></td><td>Modo en vivo (sigue la lista)</td></tr><tr><td><kbd>S</kbd></td><td>Agregar a la lista del domingo</td></tr><tr><td><kbd>[</kbd> <kbd>]</kbd></td><td>Canto anterior o siguiente</td></tr><tr><td><kbd>R</kbd> <kbd>C</kbd></td><td>Recursos (en el canto, abre el panel) y círculo de quintas</td></tr><tr><td><kbd>Esc</kbd></td><td>Cerrar o salir</td></tr></table></div></div>';
   }
 
@@ -1021,46 +1032,354 @@
     return h + '</div></details>';
   }
 
-  /* --- cómo entrar a un canto desde el tono del anterior (sobre todo en adoración) --- */
-  function transBody(a, cs) {
-    var b = kStart(cs, shiftOf(cs.id)), h = '', adj = adjustOptions(a, cs), shown = adj.slice(0, 4), cur = shiftOf(cs.id);
-    var curO = adj.filter(function (o) { return o.sh === cur; })[0];
-    if (curO && !shown.some(function (o) { return o.sh === cur; })) shown.push(curO);
-    h += '<div class="lbl">Tono de «' + esc(cs.titulo) + '» (toca para cambiarlo)</div><div class="adj">';
-    shown.forEach(function (o) {
-      var tag = kSame(a, o.k) ? 'mismo tono' : o.st === 0 ? 'relativa' : o.st === 1 ? 'vecino' : o.st === 2 ? 'medio' : 'lejos';
-      h += '<button class="adjb' + (o.sh === cur ? ' on' : '') + '" data-adj="' + cs.id + ':' + o.sh + '"><b>' + esc(keyTxt(o.k)) + '</b><small>' + tag + ' · ' + (o.sh ? (o.sh > 0 ? '+' : '') + o.sh : 'original') + '</small></button>';
-    });
-    h += '</div><div class="lbl">Progresiones para pasar de ' + esc(keyTxt(a)) + ' a ' + esc(keyTxt(b)) + '</div>';
-    transOptions(a, b).forEach(function (o) {
-      h += '<div class="ot"><div class="otn">' + esc(o.t) + '</div><div class="otd">' + esc(o.d) + '</div><div class="pch">' + o.ch.map(function (c, i) { return (i ? '<span class="ar">→</span>' : '') + chordChip(c, b); }).join('') + '<button class="play" data-seq="' + esc(o.ch.join('|')) + '" data-kx="' + b.idx + ':' + (b.minor ? 1 : 0) + '">▶︎ Escuchar</button></div></div>';
+  /* --- cómo entrar: del tono donde está este canto al del siguiente (o al tono que se elija), en el panel del lado --- */
+  function transBody(a, b, cs) {
+    var h = '';
+    if (cs) {
+      var adj = adjustOptions(a, cs), shown = adj.slice(0, 4), cur = shiftOf(cs.id);
+      var curO = adj.filter(function (o) { return o.sh === cur; })[0];
+      if (curO && !shown.some(function (o) { return o.sh === cur; })) shown.push(curO);
+      h += '<div class="lbl">Tono de «' + esc(cs.titulo) + '» (toca para cambiarlo)</div><div class="adj">';
+      shown.forEach(function (o) {
+        var tag = kSame(a, o.k) ? 'mismo tono' : o.st === 0 ? 'relativa' : o.st === 1 ? 'vecino' : o.st === 2 ? 'medio' : 'lejos';
+        h += '<button class="adjb' + (o.sh === cur ? ' on' : '') + '" data-adj="' + cs.id + ':' + o.sh + '"><b>' + esc(keyTxt(o.k)) + '</b><small>' + tag + ' · ' + (o.sh ? (o.sh > 0 ? '+' : '') + o.sh : 'original') + '</small></button>';
+      });
+      h += '</div>';
+    }
+    h += '<div class="lbl">Progresiones para pasar de ' + esc(keyTxt(a)) + ' a ' + esc(keyTxt(b)) + '</div>';
+    transOptions(a, b).forEach(function (o, i) {
+      h += '<div class="ot"><div class="otn">' + (i === 0 ? '<span class="mood">Recomendada</span> ' : '') + esc(o.t) + '</div><div class="otd">' + esc(o.d) + '</div><div class="pch">' + o.ch.map(function (c, n) { return (n ? '<span class="ar">→</span>' : '') + chordChip(c, b); }).join('') + '<button class="play" data-seq="' + esc(o.ch.join('|')) + '" data-kx="' + b.idx + ':' + (b.minor ? 1 : 0) + '">▶︎ Escuchar</button></div></div>';
     });
     return h;
   }
-  function sheetEntrada(id) {
-    var s = state.byId[id]; if (!s) return;
-    var all = navIds(), pi = all.indexOf(s.id), p = pi > 0 ? state.byId[all[pi - 1]] : null, a = null;
-    var h = '<h2>Cómo <i>entrar</i></h2>';
-    if (p) {
-      a = kEnd(p, shiftOf(p.id));
-      h += '<p class="mut" style="font-size:14px;margin:0 0 6px">Viene de «' + esc(p.titulo) + '» en <b>' + esc(keyTxt(a)) + '</b> y entra a «' + esc(s.titulo) + '» en <b>' + esc(keyTxt(kStart(s, shiftOf(s.id)))) + '</b>.</p>';
+  function pasarHtml(s) {
+    var all = state.pres ? liveIds() : navIds(), pi = all.indexOf(s.id);
+    var prev = pi > 0 ? state.byId[all[pi - 1]] : null, next = pi >= 0 && pi < all.length - 1 ? state.byId[all[pi + 1]] : null;
+    var dir = state.entDir === 'prev' && prev ? 'prev' : state.entDir === 'key' ? 'key' : next ? 'next' : 'key', ch = [];
+    var h = '<p class="cap" style="margin-top:0">Para cambiar de canto sin que se note: se sale de un tono y se entra al otro con una progresión corta.</p>', a, b, cs = null;
+    if (next) ch.push(['next', 'Al siguiente']);
+    if (prev) ch.push(['prev', 'Desde el anterior']);
+    ch.push(['key', 'A otro tono']);
+    h += opts('entd', dir, ch);
+    if (dir === 'next' && next) {
+      a = kEnd(s, shiftOf(s.id)); b = kStart(next, shiftOf(next.id));
+      h += '<p class="entl">Sales de «' + esc(s.titulo) + '» en <b>' + esc(keyTxt(a)) + '</b> y entras a «' + esc(next.titulo) + '» en <b>' + esc(keyTxt(b)) + '</b>.</p>';
+      if (listCtx(next.id)) cs = next;
+    } else if (dir === 'prev') {
+      a = kEnd(prev, shiftOf(prev.id)); b = kStart(s, shiftOf(s.id)); cs = s;
+      h += '<p class="entl">Vienes de «' + esc(prev.titulo) + '» en <b>' + esc(keyTxt(a)) + '</b> y entras a «' + esc(s.titulo) + '» en <b>' + esc(keyTxt(b)) + '</b>.</p>';
     } else {
+      a = kEnd(s, shiftOf(s.id));
       var ek = state.entK || { idx: -1, minor: false };
-      h += '<p class="mut" style="font-size:14px;margin:0 0 10px">¿En qué tono termina el canto anterior? Elígelo y te digo cómo llegar a «' + esc(s.titulo) + '».</p>' + opts('entm', ek.minor ? 'minor' : 'major', [['major', 'Mayor'], ['minor', 'Menor']]) + '<div class="rkeys">';
+      h += '<p class="entl">«' + esc(s.titulo) + '» termina en <b>' + esc(keyTxt(a)) + '</b>. ¿A qué tono vas?</p>' + opts('entm', ek.minor ? 'minor' : 'major', [['major', 'Mayor'], ['minor', 'Menor']]) + '<div class="rkeys">';
       for (var i = 0; i < 12; i++) h += '<button class="chip' + (ek.idx === i ? ' on' : '') + '" data-entk="' + i + '">' + esc(keyLabel(i, ek.minor)) + '</button>';
       h += '</div>';
-      if (ek.idx >= 0) a = { idx: ek.idx, minor: ek.minor };
+      if (ek.idx < 0) return h;
+      b = { idx: ek.idx, minor: ek.minor };
     }
-    if (a) h += transBody(a, s);
-    var b = sheet(h + '<button class="btn ghost close" data-close>Cerrar</button>');
-    b.classList.add('entsh');
-    b.addEventListener('click', function (e) {
-      var t = e.target, v;
-      if (t.hasAttribute && t.hasAttribute('data-close')) { b.remove(); return; }
-      if (t.getAttribute && (v = t.getAttribute('data-entk')) !== null) { state.entK = { idx: +v, minor: !!(state.entK && state.entK.minor) }; var y = $('.sheet', b).scrollTop; b.remove(); sheetEntrada(id); return; }
-      if (t.getAttribute && (v = t.getAttribute('data-entm'))) { state.entK = { idx: state.entK ? state.entK.idx : -1, minor: v === 'minor' }; b.remove(); sheetEntrada(id); }
-    });
+    return h + transBody(a, b, cs);
   }
+
+  /* --- íconos de línea (en vez de emojis): secciones de la lista, modos y grados --- */
+  var ICO = {
+    sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M18.7 5.3l-1.8 1.8M7.1 16.9l-1.8 1.8"/>',
+    sunrise: '<path d="M3 19h18M6.5 19a5.5 5.5 0 0 1 11 0M12 5v4M5.2 9.2l1.7 1.7M18.8 9.2l-1.7 1.7"/>',
+    flame: '<path d="M12 3c.5 3.2 4.5 5 4.5 10a4.5 4.5 0 0 1-9 0c0-2.2 1.1-3.6 2.3-4.8.2 1.4.9 2.2 1.7 2.6C11.6 8.6 11.3 5.8 12 3z"/>',
+    sparkle: '<path d="M12 3l1.9 6.1L20 11l-6.1 1.9L12 19l-1.9-6.1L4 11l6.1-1.9z"/>',
+    rain: '<path d="M7 15a4 4 0 0 1-.5-8A5.5 5.5 0 0 1 17 8a3.5 3.5 0 0 1 0 7z"/><path d="M8 18.5l-1 2M12 18.5l-1 2M16 18.5l-1 2"/>',
+    bolt: '<path d="M13 2.5L5 13.5h6l-1 8 8-11h-6z"/>',
+    moon: '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>',
+    home: '<path d="M4 11l8-7 8 7"/><path d="M6 10v10h12V10"/><path d="M10 20v-5h4v5"/>',
+    door: '<path d="M6 21V4.5A1.5 1.5 0 0 1 7.5 3h9A1.5 1.5 0 0 1 18 4.5V21M3 21h18"/><path d="M14.5 12v.01"/>',
+    drop: '<path d="M12 3c3.8 4.6 6 7.6 6 10.5a6 6 0 0 1-12 0C6 10.6 8.2 7.6 12 3z"/>',
+    arrow: '<path d="M4 12h15M13 6l6 6-6 6"/>',
+    wave: '<path d="M2.5 12c3-5 6-5 9.5 0s6.5 5 9.5 0"/>',
+    help: '<circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 1 1 3.6 2.2c-.8.4-1.2 1-1.2 1.8"/><path d="M12 16.8v.01"/>',
+    note: '<path d="M9 18V5.5l11-2V16"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/>',
+    heart: '<path d="M12 20.5s-8-4.9-8-10.7A4.4 4.4 0 0 1 12 7a4.4 4.4 0 0 1 8 2.8c0 5.8-8 10.7-8 10.7z"/>',
+    gift: '<rect x="3.5" y="8" width="17" height="4.5" rx="1"/><path d="M12 8v13M5 12.5V21h14v-8.5"/><path d="M12 8c-1-3.5-5-3.5-5-1.5S10 8 12 8zM12 8c1-3.5 5-3.5 5-1.5S14 8 12 8z"/>',
+    list: '<path d="M9 6h11M9 12h11M9 18h11"/><path d="M4.5 6h.01M4.5 12h.01M4.5 18h.01"/>',
+    info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5.5"/><path d="M12 7.5v.01"/>'
+  };
+  function ico(n, px) { px = px || 18; return '<svg class="ico" viewBox="0 0 24 24" width="' + px + '" height="' + px + '" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (ICO[n] || '') + '</svg>'; }
+  var MODE_IC = { 'Jónico': 'sun', 'Dórico': 'sunrise', 'Frigio': 'bolt', 'Lidio': 'sparkle', 'Mixolidio': 'flame', 'Eólico': 'rain', 'Locrio': 'moon' };
+  var MODE_BR = { 'Lidio': 5, 'Jónico': 4, 'Mixolidio': 4, 'Dórico': 3, 'Eólico': 2, 'Frigio': 1, 'Locrio': 1 };
+  var GR_IC_MAJ = ['home', 'arrow', 'wave', 'door', 'bolt', 'drop', 'help'], GR_IC_MIN = ['home', 'help', 'sun', 'door', 'wave', 'sunrise', 'arrow'];
+  var SEC_IC = { A: 'note', D: 'heart', O: 'gift' };
+  function dots(n) { var s = ''; for (var i = 0; i < 5; i++) s += i < n ? '●' : '○'; return '<span class="dots" aria-label="Brillo ' + n + ' de 5">' + s + '</span>'; }
+
+  /* --- explicaciones cortas «¿Qué es esto?» que se abren y se cierran --- */
+  var EXP = {
+    acordes: ['¿Qué son los grados y las progresiones?', 'Cada acorde del tono tiene un número según su lugar: el I es la «casa» y desde ahí se cuenta. Cada grado cumple una función: reposar, abrir o crear tensión. Una <b>progresión</b> es una secuencia de acordes que se repite, normalmente un acorde por compás (4 tiempos). Es la base sobre la que se canta o se improvisa. Toca ▶ Escuchar para oírla.'],
+    escalas: ['¿Qué es una escala?', 'Es el grupo de notas que «caben» en un tono. Para improvisar, tocas solo esas notas. La <b>pentatónica</b> tiene 5 y casi nunca suena mal: empieza por ahí. El <b>blues</b> le agrega una nota de paso con sabor. Cierra tus frases en una nota del acorde que suena y deja silencios.'],
+    modos: ['¿Qué son los modos?', 'Son 7 «colores» que salen de las mismas notas de la escala mayor, empezando en otra nota. Mismas notas, distinto sentimiento. El ícono dice cómo se siente y los puntos qué tan brillante es: más puntos, más luminoso. Úsalos para dar el color que pide el canto.'],
+    nuevo: ['¿Qué es un cántico nuevo?', 'Es cuando la adoración se improvisa: no hay letra escrita y el equipo canta lo que surge, sobre una progresión que se repite. Estas son esas bases: el teclado y la guitarra las repiten, el bajo toca la nota que va después de «/» y todos improvisan encima.'],
+    jazz: ['¿Qué es el «aire de jazz»?', 'Son los mismos acordes con notas extra (7ª, 9ª, 13ª) que los hacen sonar más ricos, sin cambiar la melodía ni el tono. Sirve sobre todo para el piano.'],
+    circulo: ['¿Qué es el círculo de quintas?', 'Es un mapa de los 12 tonos. Los vecinos, a un paso de distancia, comparten casi todas sus notas: por eso cambiar entre vecinos suena suave. Adentro está la relativa menor de cada tono mayor.']
+  };
+
+  /* --- armar la lista: fecha, tres partes y un buscador para ir agregando cantos --- */
+  function secHead(c, n) { return '<div class="lsh"><h2><span class="sic">' + ico(SEC_IC[c], 22) + '</span>' + secName(c) + '</h2><span class="mut">' + n + (n === 1 ? ' canto' : ' cantos') + '</span></div>'; }
+  function armRow(id, first, last) {
+    var s = state.byId[id];
+    return '<div class="item arm"><span class="t"><button data-go="c/' + id + '/l"><span class="name serif" style="font-size:19px">' + esc(s.titulo) + '</span><br><span class="mut" style="font-size:12px">Tono ' + esc(keyTxt(kStart(s, shiftOf(id)))) + '</span></button></span>' +
+      '<span class="mini"><button data-mv="' + id + ':-1" aria-label="Subir"' + (first ? ' disabled' : '') + '>↑︎</button><button data-mv="' + id + ':1" aria-label="Bajar"' + (last ? ' disabled' : '') + '>↓︎</button><button data-rm="' + id + '" aria-label="Quitar">✕︎</button></span></div>';
+  }
+  function viewArmar() {
+    var h = '<div class="bar"><div class="wrap"><button class="back" data-act="home">← Cancionero</button><span class="barr"><button class="bartxt" data-act="lista">Ver lista</button></span></div></div>';
+    h += '<div class="wrap song"><div class="eyebrow">Lista del domingo</div><h1>Armar la <i>lista</i></h1>';
+    h += '<p class="sub">Elige la fecha y agrega los cantos de cada parte, uno por uno.</p>';
+    h += '<div class="ldate"><label for="ldate">Fecha</label><input id="ldate" type="date" value="' + esc(curDate()) + '"></div>';
+    var all = orderedList();
+    SECS.forEach(function (c) {
+      var part = all.filter(function (i) { return secOf(i) === c; });
+      h += '<div class="lsec">' + secHead(c, part.length);
+      part.forEach(function (id, i) { h += armRow(id, i === 0, i === part.length - 1); });
+      h += '<button class="addbtn" data-add="' + c + '"><span>+</span> Agregar a ' + secName(c) + '</button></div>';
+    });
+    h += '<div class="lbtns"><button class="btn" data-act="lista">Ver la lista completa</button></div>';
+    h += '<p class="cap" style="margin-top:18px">Los cantos se ordenan por parte: alabanza, adoración y ofrendas. Dentro de cada parte usa ↑ y ↓ para cambiar el orden. La estrella ☆ de un canto también lo agrega.</p>';
+    return h + '</div>';
+  }
+  function sheetAddSong(c) {
+    var b = sheet('<h2><span class="sic">' + ico(SEC_IC[c], 22) + '</span><span>Agregar a <i>' + secName(c) + '</i></span></h2><input class="search" id="addq" type="search" placeholder="Buscar un canto por nombre" autocomplete="off" autocapitalize="none" spellcheck="false"><p class="cap" id="addhint" style="margin:8px 0 6px"></p><div class="addres" id="addres"></div><button class="btn close" data-close>Listo</button>');
+    var inp = b.querySelector('#addq'), res = b.querySelector('#addres'), hint = b.querySelector('#addhint');
+    function draw() {
+      var q = norm(inp.value || '').trim(), n = 0, rows = '', src = state.songs.filter(function (s) {
+        if (q) return norm(s.titulo).indexOf(q) >= 0 || (s.autor && norm(s.autor).indexOf(q) >= 0);
+        return c === 'O' ? true : (c === 'D') === (s.seccion === 'Adoración');
+      });
+      hint.textContent = q ? src.length + (src.length === 1 ? ' resultado' : ' resultados') : (c === 'O' ? 'Todos los cantos. Escribe para buscar.' : 'Cantos de ' + secName(c).toLowerCase() + '. Escribe para buscar en todos.');
+      src.slice(0, 60).forEach(function (s) {
+        var on = state.list.indexOf(s.id) >= 0, here = on && secOf(s.id) === c;
+        rows += '<button class="addrow' + (here ? ' on' : '') + '" data-pick="' + s.id + '"><span class="name serif">' + esc(s.titulo) + '</span><span class="mut">' + esc(keyTxt(kStart(s, 0))) + (on ? (here ? ' · ✓ agregado' : ' · en ' + secName(secOf(s.id)).toLowerCase()) : '') + '</span></button>';
+      });
+      res.innerHTML = rows || '<p class="empty small">No hay cantos con ese nombre.</p>';
+    }
+    inp.addEventListener('input', draw);
+    res.addEventListener('click', function (e) {
+      var t = e.target.closest ? e.target.closest('[data-pick]') : null; if (!t) return;
+      var id = Number(t.getAttribute('data-pick')), k = state.list.indexOf(id), y = res.scrollTop;
+      if (k >= 0 && secOf(id) === c) { state.list.splice(k, 1); delete state.sec[id]; delete state.semis[id]; delete state.inotes[id]; }
+      else { if (k < 0) state.list.push(id); state.sec[id] = c; }
+      save(); keepScroll(function () {}); draw(); res.scrollTop = y;
+    });
+    b.addEventListener('click', function (e) { if (e.target.hasAttribute && e.target.hasAttribute('data-close')) b.remove(); });
+    draw(); if (isWide()) inp.focus();
+  }
+
+  /* --- botón «?»: explica la pantalla o la pestaña que se está viendo, para no llenar de texto cada página --- */
+  var HELP = {
+    inicio: ['Cancionero', 'Aquí están todos los cantos con letra y acordes.', ['Escribe en el buscador para encontrar un canto por nombre.', 'Todos, Alabanza, Adoración y Lista filtran los cantos.', '«Armar la lista» prepara la lista del domingo: fecha, cantos y orden.', '☰ Menú abre las listas, el metrónomo, los recursos y el círculo de quintas.', 'Toca un canto para abrirlo. En la vista Lista, toca ★ para quitarlo.']],
+    cancion: ['Dentro de un canto', 'La letra con acordes, lista para tocar.', ['− y + suben o bajan medio tono. Si abriste el canto desde la lista del domingo, el tono se guarda ahí; en el cancionero es temporal.', 'Toca un acorde para ver sus notas y cómo tocarlo en el piano.', '«Voz» guarda el tono de hombre y el de mujer.', 'Entrar: cómo pasar de este canto al siguiente.', 'Escalas y Progresión: abren una cinta delgada abajo, con las notas o los acordes del tono, sin tapar la letra.', 'Círculo: el círculo de quintas.', 'Tempo es el metrónomo. Notas cambia los acordes entre letras y números.', 'Recursos: acordes, escalas, jazz, círculo, tempo y entrar, en un panel.', 'En vivo: letra grande, pantalla encendida y el siguiente canto de la lista.', 'Aa: tamaño del texto y modo claro u oscuro.']],
+    vivo: ['Modo en vivo', 'Pensado para tocar sin salir de la pantalla.', ['El botón grande «Siguiente» pasa al canto que sigue; Anterior regresa.', 'Con teclado o pedal: flechas y espacio bajan la página y, al llegar al final, pasan de canto. Las teclas [ y ] cambian de canto.', '«Buscar canto» salta a cualquier canto de la lista.', 'Abajo están − y + (tono), Tempo, Notas y Recursos.', 'La fila de arriba tiene Entrar, Escalas, Progresión y Círculo.', '✕ Salir regresa al canto normal.']],
+    lista: ['Lista del domingo', 'Los cantos de este domingo, en orden.', ['Van por parte: alabanza, adoración y ofrendas.', 'Entre cada dos cantos, «Cambio de tono» ayuda a pasar de uno al otro.', '«Presentar la lista» abre el modo en vivo.', '⤴ comparte la lista y «Guardar en listas anteriores» la archiva.', '«Armar lista» es para agregar cantos uno por uno.']],
+    practica: ['Práctica', 'Un lugar para practicar e improvisar en cualquier tono.', ['Elige el tono arriba y enciende el pad: suena una nota larga y suave de fondo. Puedes cambiar su volumen y su tipo (Base, Acorde o Suave).', 'Progresiones: elige una y toca «Tocar en bucle». Cada acorde dura 4 tiempos, el pad cambia solo y ves el acorde que suena, sus notas y la escala que va con él.', 'Escalas y Modos: las del tono que elegiste, con ▶ para escucharlas.', 'Vientos: elige trompeta B♭ o sax alto E♭ y te muestra el tono, las notas de cada acorde y la escala ya transpuestos, más ideas de figuras.', 'Círculo y Consejos: apoyo para decidir hacia dónde moverte y cómo practicar.', 'Al salir de esta pantalla el pad se apaga solo.']],
+    armar: ['Armar la lista', 'Prepara la lista del domingo paso a paso.', ['Elige la fecha arriba.', 'En cada parte (alabanza, adoración, ofrendas) toca «Agregar» y busca el canto. Puedes agregar varios seguidos y tocar «Listo».', 'Dentro de cada parte, ↑ y ↓ cambian el orden y ✕ quita el canto.', '«Ver la lista completa» abre la lista para ajustar tonos y presentarla.']],
+    listas: ['Listas anteriores', 'Las que guardaste y las del equipo.', ['Toca una para verla, abrir sus cantos o presentarla en vivo.', 'Los tonos y las notas se ven tal como se tocaron ese día.']],
+    itemlista: ['Una lista', 'Los cantos de un día, con su tono.', ['Toca un canto para abrirlo con el tono de esa lista.', 'Con «Presentar» recorres la lista en modo en vivo.']],
+    metronomo: ['Metrónomo', 'Un pulso para tocar a tiempo.', ['Cambia el tempo con − y + o con la barra. TAP marca el tempo al golpear.', 'Adoración suele ir de 60 a 72 BPM; alabanza, más rápido.', 'En un canto puedes guardar el tempo para ese canto.']],
+    recursos: ['Recursos', 'Acordes, escalas y modos de cualquier tono.', ['Elige mayor o menor y el tono.', 'Abajo verás los acordes y sus grados, las escalas para improvisar, los modos y las progresiones de cántico nuevo.', 'Toca ▶ Escuchar para oír una escala o una progresión.', 'Dentro de un canto, el botón Recursos abre esto mismo ya en el tono del canto.']],
+    nuevo: ['Cántico nuevo', 'Bases para improvisar adoración.', ['Elige el tono. Cada progresión es de 4 acordes, un acorde por compás.', 'Toca un acorde para ver cómo tocarlo y ▶ Escuchar para oírla, 4 tiempos por acorde.']],
+    circulo: ['Círculo de quintas', 'Un mapa de los 12 tonos.', ['Toca un tono para ver su armadura, su relativa y sus acordes.', 'Los vecinos son los cambios de tono más suaves.']],
+    'tab-acordes': ['Acordes y grados', EXP_P('acordes'), ['Cada fila es un grado del tono, con su función y cómo se siente.', 'Las progresiones muy usadas y las de cántico nuevo se pueden escuchar con ▶.', ['LEG_GR']], EXP_P('nuevo')],
+    'tab-escalas': ['Escalas y modos', EXP_P('escalas'), [['LEG_MODOS']], EXP_P('modos')],
+    'tab-jazz': ['Jazz', EXP_P('jazz'), ['Toca un acorde para ver las notas y el teclado.', '▶ Original y ▶ Jazz permiten comparar.']],
+    'tab-circulo': ['Círculo de quintas', EXP_P('circulo'), ['Toca un tono para verlo. «Pasar el canto a…» lo cambia a ese tono.']],
+    'tab-tempo': ['Tempo', 'El metrónomo del canto.', ['Cambia el tempo con − y +. TAP lo marca al golpear.', 'Puedes guardar el tempo para este canto.']],
+    'tab-pasar': ['Entrar', 'Cómo pasar de un canto a otro sin que se note.', ['«Al siguiente»: desde donde termina este canto hasta donde empieza el que sigue.', '«Desde el anterior»: lo contrario.', '«A otro tono»: tú eliges el tono de llegada.', 'La progresión recomendada es la primera. ▶ Escuchar la toca.', 'Los tonos de arriba cambian el tono del canto que entra.']],
+    'cinta-escalas': ['Cinta de escalas', EXP_P('escalas'), ['Muestra las notas de la escala en el tono actual del canto y se mueve si cambias el tono.', 'Elige otra escala con las opciones de abajo y ▶ la toca.']],
+    'cinta-nuevo': ['Cinta de progresiones', EXP_P('nuevo'), ['Elige una progresión y toca los acordes en ese orden, un acorde por compás.', '«Tu ejemplo» es la del equipo y «La fácil» usa el 1, el 4 y el 5.', '▶ la toca, 4 tiempos por acorde.']]
+  };
+  function EXP_P(k) { return EXP[k] ? EXP[k][1] : ''; }
+  function helpLegend(tag) {
+    var h = '';
+    if (tag === 'LEG_GR') {
+      h += '<div class="lbl">Qué significa cada ícono</div><ul class="hlg">' + [['home', 'Casa: reposo, donde empieza y termina'], ['door', 'Se abre, como un «amén»'], ['bolt', 'Tensión: pide volver a casa'], ['drop', 'Íntimo y emotivo'], ['arrow', 'Lleva hacia adelante'], ['wave', 'Suave, de paso'], ['help', 'Inestable, casi no se usa']].map(function (x) { return '<li>' + ico(x[0], 18) + '<span>' + x[1] + '</span></li>'; }).join('') + '</ul>';
+    } else if (tag === 'LEG_MODOS') {
+      h += '<div class="lbl">Qué significa cada ícono</div><ul class="hlg">' + MODES.map(function (m) { return '<li>' + ico(MODE_IC[m.n], 18) + '<span><b>' + esc(m.n) + '</b> · ' + esc(m.b) + ' ' + dots(MODE_BR[m.n]) + '</span></li>'; }).join('') + '</ul>';
+    }
+    return h;
+  }
+  function helpEntry(k) {
+    var e = HELP[k]; if (!e) return '';
+    var h = '<h3 class="hh">' + esc(e[0]) + '</h3><p class="hp">' + (/</.test(e[1]) ? e[1] : esc(e[1])) + '</p>', ul = '';
+    e[2].forEach(function (x) { if (typeof x === 'string') ul += '<li>' + esc(x) + '</li>'; else h += ''; });
+    if (ul) h += '<ul class="dash">' + ul + '</ul>';
+    e[2].forEach(function (x) { if (typeof x !== 'string') h += helpLegend(x[0]); });
+    if (e[3]) h += '<p class="hp">' + e[3] + '</p>';
+    return h;
+  }
+  function helpKeys(kind) {
+    var r = route(), pg = r.name === 'c' ? (state.pres ? 'vivo' : 'cancion') : (r.name === 'h' || r.name === 'g' || r.name === 'x') ? 'itemlista' : (HELP[r.name] ? r.name : 'inicio');
+    if (kind === 'tab' && r.name === 'c') {
+      if (state.panel) return ['tab-' + state.panel];
+      if (state.cinta) return ['cinta-' + state.cinta];
+    }
+    return [pg];
+  }
+  function sheetHelp(kind) {
+    var ks = helpKeys(kind), inner = '<h2><span class="sic">' + ico('info', 22) + '</span><span>¿Qué es <i>esto</i>?</span></h2><div class="helpbody">' + ks.map(helpEntry).join('') + '</div><button class="btn close" data-close>Entendido</button>';
+    var b = sheet(inner); b.classList.add('helpsh');
+    b.addEventListener('click', function (e) { if (e.target.hasAttribute && e.target.hasAttribute('data-close')) b.remove(); });
+  }
+  function helpBtn(kind, cls) { return '<button class="iconbtn ' + (cls || 'helpbtn') + '" data-help="' + (kind || 'page') + '" aria-label="Ayuda: qué es esto" title="Ayuda: qué es esto">?</button>'; }
+  // pone el «?» en la barra de arriba de cada página
+  function addHelpButtons() {
+    var ws = document.querySelectorAll('.bar .wrap'), i, w, br, last;
+    for (i = 0; i < ws.length; i++) {
+      w = ws[i]; if (w.querySelector('[data-help]')) continue;
+      br = w.querySelector('.barr');
+      if (br) br.insertAdjacentHTML('afterbegin', helpBtn('page'));
+      else { last = w.lastElementChild; if (last && last.tagName === 'SPAN' && !last.children.length && !last.textContent.trim()) last.innerHTML = helpBtn('page'); else w.insertAdjacentHTML('beforeend', helpBtn('page')); }
+    }
+  }
+
+  /* --- Práctica: pad de fondo, progresiones en bucle, escalas, modos, círculo y guía para vientos --- */
+  var PR = state.prac = { idx: 7, minor: false, tab: 'prog', pad: 'acorde', vol: 0.6, inst: 'C', bpm: 70, prog: 0, click: true, on: false };
+  var INST = { C: { n: 'Concierto (C)', off: 0 }, Bb: { n: 'Trompeta B♭', off: 2 }, Eb: { n: 'Sax alto E♭', off: 9 } };
+  var PAD_K = [['base', 'Base'], ['acorde', 'Acorde'], ['sus2', 'Suave']];
+  var padOut = null, padCur = null, plTimer = null, plBeat = 0, plIdx = -1;
+  function pracRoot() { return PR.minor ? MIN_NAME[PR.idx] : MAJ_NAME[PR.idx]; }
+  // el pad: notas largas y suaves (raíz, quinta y octava; con tercera o con segunda según el tipo)
+  function padNotes(r, minor, kind) {
+    var n = [36 + r, 48 + r, 55 + r];
+    if (kind === 'acorde') n.push(60 + r + (minor ? 3 : 4)); else if (kind === 'sus2') n.push(62 + r);
+    return n;
+  }
+  function padFade() {
+    if (!padCur || !actx) return;
+    var t = actx.currentTime, c = padCur; padCur = null;
+    try { c.g.gain.cancelScheduledValues(t); c.g.gain.setValueAtTime(Math.max(c.g.gain.value, 0.0001), t); c.g.gain.exponentialRampToValueAtTime(0.0001, t + 1.6); c.oscs.forEach(function (o) { o.stop(t + 1.8); }); } catch (e) {}
+  }
+  function padSet(r, minor) {
+    var ac = audio(); if (!ac) return;
+    if (!padOut) { padOut = ac.createGain(); padOut.connect(ac.destination); }
+    padOut.gain.setTargetAtTime(PR.vol * 0.35, ac.currentTime, 0.05);
+    var t = ac.currentTime, g = ac.createGain(), lp = ac.createBiquadFilter(), oscs = [];
+    lp.type = 'lowpass'; lp.frequency.value = 1100; lp.Q.value = 0.4;
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(1, t + 1.4);
+    g.connect(lp); lp.connect(padOut);
+    padNotes(r, minor, PR.pad).forEach(function (m) {
+      var f = 440 * Math.pow(2, (m - 69) / 12);
+      [['sawtooth', -7, 0.12], ['triangle', 6, 0.3]].forEach(function (p) {
+        var o = ac.createOscillator(), og = ac.createGain(); o.type = p[0]; o.frequency.value = f; o.detune.value = p[1]; og.gain.value = p[2] / 2.2;
+        o.connect(og); og.connect(g); o.start(t); oscs.push(o);
+      });
+    });
+    padFade(); padCur = { g: g, oscs: oscs };
+  }
+  function plClick(strong) {
+    var ac = audio(); if (!ac) return; var o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime;
+    o.frequency.value = strong ? 1500 : 1000; o.connect(g); g.connect(ac.destination);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.15, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.07); o.start(t); o.stop(t + 0.09);
+  }
+  function pracList() {
+    var root = pracRoot(), minor = PR.minor, rows = diatonic(root, minor), out = nuevoProgs(root, minor);
+    out.forEach(function (p) { p.grp = 'nuevo'; });
+    (minor ? PROG_G_MIN : PROG_G_MAJ).forEach(function (p) {
+      var ch = p[0].map(function (d) { var r = rows[d - 1], v = minor && d === 5; return { n: v ? r.root : r.root + r.tri, r: r.root, tri: v ? '' : r.tri, rom: v ? 'V' : r.roman, deg: d - 1, bass: null }; });
+      var rom = ch.map(function (c) { return c.rom; }).join(' – ');
+      if (!out.some(function (o) { return o.rom === rom; })) out.push({ rom: rom, tag: '', ch: ch, grp: 'comun' });
+    });
+    return out;
+  }
+  function pracCur() { var l = pracList(); return l[Math.min(PR.prog, l.length - 1)]; }
+  function plTick() {
+    var p = pracCur(), b = plBeat % 4;
+    if (b === 0) { plIdx = (plIdx + 1) % p.ch.length; var c = p.ch[plIdx]; padSet(noteIdx(c.bass || c.r), c.tri === 'm' || c.tri === 'dim'); PR.on = true; }
+    if (PR.click) plClick(b === 0);
+    plBeat++; plUi();
+  }
+  function plStart() { plStop(true); plBeat = 0; plIdx = -1; plTick(); plTimer = setInterval(plTick, 60000 / PR.bpm); }
+  function plStop(silent) {
+    if (plTimer) { clearInterval(plTimer); plTimer = null; }
+    plIdx = -1; plBeat = 0;
+    if (!silent && PR.on) padSet(PR.idx, PR.minor);
+    plUi();
+  }
+  function pracLeave() { if (plTimer || padCur || PR.on) { plStop(true); padFade(); PR.on = false; } }
+  function pracRowsT() { var t = (PR.idx + INST[PR.inst].off) % 12; return diatonic(PR.minor ? MIN_NAME[t] : MAJ_NAME[t], PR.minor); }
+  // notas del acorde y escala que va con él, escritas para el instrumento elegido
+  function chordInfo(c) {
+    var r = pracRowsT()[c.deg], rn = r.notes[0], minorTri = c.tri === 'm' || c.tri === 'dim', mode = r.mode, notes = r.notes;
+    if (PR.minor && c.deg === 4 && c.tri === '') { var mx = MODES.filter(function (m) { return m.n === 'Mixolidio'; })[0]; mode = mx.n; notes = notesOf(rn, mx.d); }
+    return { name: acc(rn + (c.tri === 'dim' ? 'dim' : c.tri)), tones: [rn, spellDeg(rn, 3, minorTri ? 3 : 4), spellDeg(rn, 5, c.tri === 'dim' ? 6 : 7)].map(acc), mode: mode, scale: notes.map(acc) };
+  }
+  function plNowHtml(p, idx) {
+    if (idx < 0) return '<p class="cap" style="margin:0">Toca «Tocar en bucle» y aquí verás el acorde que suena, sus notas y la escala que va con él.</p>';
+    var c = p.ch[idx], nx = p.ch[(idx + 1) % p.ch.length], ci = chordInfo(c), ni = chordInfo(nx), beat = (plBeat - 1) % 4;
+    return '<div class="plbeats">' + [0, 1, 2, 3].map(function (i) { return '<i class="' + (i === beat ? 'on' : '') + '"></i>'; }).join('') + '</div>' +
+      '<div class="plch serif">' + esc(ci.name) + '<small>' + esc(c.rom) + '</small></div>' +
+      '<div class="plrow"><span>Notas del acorde' + (PR.inst !== 'C' ? ' · ' + esc(INST[PR.inst].n) : '') + '</span><b>' + esc(ci.tones.join('  ')) + '</b></div>' +
+      '<div class="plrow"><span>Escala o modo</span><b>' + esc(ci.mode) + ' · ' + esc(ci.scale.join(' ')) + '</b></div>' +
+      '<div class="plrow"><span>Sigue</span><b>' + esc(ni.name) + '</b></div>';
+  }
+  function plUi() {
+    var el = document.getElementById('plnow'); if (!el) return;
+    var p = pracCur(), st = document.querySelectorAll('.pstep'), i;
+    for (i = 0; i < st.length; i++) st[i].classList.toggle('on', !!plTimer && i === plIdx);
+    el.innerHTML = plNowHtml(p, plTimer ? plIdx : -1);
+    var lb = document.getElementById('plbtn'); if (lb) { lb.classList.toggle('on', !!plTimer); lb.innerHTML = plTimer ? '■ Detener' : '▶︎ Tocar en bucle'; }
+  }
+  function pracAct(a) {
+    var p = a.split(':'), k = p[0], v = p[1];
+    if (k === 'key') { PR.idx = +v; pracRekey(); }
+    else if (k === 'mode') { PR.minor = v === 'minor'; PR.prog = 0; pracRekey(); }
+    else if (k === 'tab') PR.tab = v;
+    else if (k === 'inst') PR.inst = v;
+    else if (k === 'padk') { PR.pad = v; if (PR.on && !plTimer) padSet(PR.idx, PR.minor); }
+    else if (k === 'pad') { if (PR.on) { plStop(true); padFade(); PR.on = false; } else { PR.on = true; padSet(PR.idx, PR.minor); } }
+    else if (k === 'prog') { PR.prog = +v; if (plTimer) plStart(); }
+    else if (k === 'loop') { if (plTimer) plStop(); else plStart(); }
+    else if (k === 'bpm') { PR.bpm = Math.max(40, Math.min(140, PR.bpm + (+v))); if (plTimer) { clearInterval(plTimer); plTimer = setInterval(plTick, 60000 / PR.bpm); } }
+    else if (k === 'click') PR.click = !PR.click;
+    state.ck = { k: ckPos(PR.idx, PR.minor), minor: PR.minor };
+    keepScroll(function () {});
+  }
+  function pracRekey() { if (plTimer) plStart(); else if (PR.on) padSet(PR.idx, PR.minor); }
+  var PRAC_TABS = [['prog', 'Progresiones'], ['esc', 'Escalas'], ['modos', 'Modos'], ['vientos', 'Vientos'], ['circ', 'Círculo'], ['cons', 'Consejos']];
+  var PRAC_TIPS = ['Empieza solo con el pad: escucha el tono antes de tocar.', 'Toca primero la pentatónica. Si dudas, quédate en las notas del acorde que suena.', 'Notas largas y silencios: improvisar no es llenar de notas.', 'Repite una frase corta y varíala: mismo ritmo, otra nota.', 'Cierra cada frase en una nota del acorde (la 1, la 3 o la 5).', 'Practica lento, entre 60 y 72 BPM, y sube poco a poco.', 'Canta lo que vas a tocar antes de tocarlo.', 'Al cambiar de acorde, mueve la nota lo mínimo hacia la nota más cercana del acorde nuevo.', 'Escucha el bajo: la nota después de «/» marca hacia dónde va la progresión.', 'En grupo: uno improvisa a la vez; los demás sostienen y dejan espacio.'];
+  var PRAC_FIG = ['Notas largas: sostén la 3ª o la 5ª del acorde durante todo el compás.', 'Arpegio: toca 1 – 3 – 5 subiendo, una nota por tiempo.', 'Frase corta: 2 o 3 notas, descansa, y repítela en el acorde siguiente.', 'Aproximación: llega a una nota del acorde desde medio tono arriba o abajo.', 'Eco: repite lo que tocó el piano o la guitarra, una octava arriba.'];
+  function viewPractica() {
+    var root = pracRoot(), minor = PR.minor, h = '<div class="bar"><div class="wrap"><button class="back" data-act="home">← Cancionero</button><span class="barr"></span></div></div>';
+    h += '<div class="wrap song"><div class="eyebrow">Práctica</div><h1>Practicar e <i>improvisar</i></h1><p class="sub">Elige un tono, enciende el pad y practica con las escalas, los modos y las progresiones.</p>';
+    h += '<div class="lbl">Tono</div><div class="opt" style="max-width:360px"><button data-pr="mode:major" class="' + (!minor ? 'on' : '') + '">Mayor</button><button data-pr="mode:minor" class="' + (minor ? 'on' : '') + '">Menor</button></div><div class="rkeys">';
+    for (var i = 0; i < 12; i++) h += '<button class="chip' + (PR.idx === i ? ' on' : '') + '" data-pr="key:' + i + '">' + esc(keyLabel(i, minor)) + '</button>';
+    h += '</div>';
+    h += '<div class="padcard"><button class="padbtn' + (PR.on ? ' on' : '') + '" data-pr="pad">' + ico('wave', 26) + '<span class="pt2"><b class="serif">Pad ' + (PR.on ? 'encendido' : 'apagado') + '</b><small>' + (PR.on ? 'Suena en ' + esc(keyLabel(PR.idx, minor)) : 'Toca para que suene en ' + esc(keyLabel(PR.idx, minor))) + '</small></span><span class="sw' + (PR.on ? ' on' : '') + '"></span></button>' +
+      '<div class="pvol"><label for="padvol">Volumen</label><input id="padvol" type="range" min="0" max="100" value="' + Math.round(PR.vol * 100) + '"></div>' +
+      '<div class="opt">' + PAD_K.map(function (x) { return '<button data-pr="padk:' + x[0] + '" class="' + (PR.pad === x[0] ? 'on' : '') + '">' + x[1] + '</button>'; }).join('') + '</div></div>';
+    h += '<div class="ptabs">' + PRAC_TABS.map(function (x) { return '<button data-pr="tab:' + x[0] + '" class="' + (PR.tab === x[0] ? 'on' : '') + '">' + x[1] + '</button>'; }).join('') + '</div>';
+    var tab = PR.tab;
+    if (tab === 'esc') h += scalesHtml(root, minor);
+    else if (tab === 'modos') h += modesHtml(root, minor);
+    else if (tab === 'circ') { if (!state.ck) state.ck = { k: ckPos(PR.idx, minor), minor: minor }; h += circleSvg(state.ck, null) + circleInfo(state.ck, null) + circleHowto(); }
+    else if (tab === 'cons') h += '<ul class="dash">' + PRAC_TIPS.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>';
+    else if (tab === 'vientos') h += ventHtml();
+    else {
+      var list = pracList(), p = pracCur(), grp = function (g, t) { return '<div class="lbl">' + t + '</div><div class="pprogs">' + list.map(function (x, n) { return x.grp === g ? '<button data-pr="prog:' + n + '" class="' + (PR.prog === n ? 'on' : '') + '" title="' + esc(x.rom) + '">' + esc(x.tag || x.rom) + '</button>' : ''; }).join('') + '</div>'; };
+      h += grp('nuevo', 'Cántico nuevo') + grp('comun', 'Progresiones comunes');
+      h += '<div class="psteps">' + p.ch.map(function (c, n) { return '<div class="pstep' + (plTimer && n === plIdx ? ' on' : '') + '"><b class="serif">' + esc(acc(c.n)) + '</b><small>' + esc(c.rom) + '</small></div>'; }).join('') + '</div>';
+      h += '<div class="pctl"><div class="bpmc"><button data-pr="bpm:-5">−5</button><button data-pr="bpm:-1" aria-label="Más lento">−</button><span><b>' + PR.bpm + '</b><small>BPM</small></span><button data-pr="bpm:1" aria-label="Más rápido">+</button><button data-pr="bpm:5">+5</button></div>' +
+        '<button class="pclick' + (PR.click ? ' on' : '') + '" data-pr="click">Clic ' + (PR.click ? 'sí' : 'no') + '</button></div>';
+      h += '<button class="btn ploop" id="plbtn" data-pr="loop">▶︎ Tocar en bucle</button>';
+      h += '<div class="plnow" id="plnow"></div>';
+      h += '<p class="cap">Cada acorde dura 4 tiempos. El pad cambia solo de acorde. Cambia el tono arriba y todo se transpone.</p>';
+    }
+    return h + '</div>';
+  }
+  function ventHtml() {
+    var p = pracCur(), I = INST[PR.inst], rowsT = pracRowsT(), t = (PR.idx + I.off) % 12, minor = PR.minor;
+    var h = '<div class="lbl">Instrumento</div><div class="opt">' + Object.keys(INST).map(function (k) { return '<button data-pr="inst:' + k + '" class="' + (PR.inst === k ? 'on' : '') + '">' + esc(INST[k].n) + '</button>'; }).join('') + '</div>';
+    h += '<p class="entl">El canto está en <b>' + esc(keyLabel(PR.idx, minor)) + '</b>' + (I.off ? ' (suena en concierto). Para ' + esc(I.n) + ' se lee y se toca en <b>' + esc(keyLabel(t, minor)) + '</b>.' : '. En concierto no se transpone nada.') + '</p>';
+    h += '<div class="lbl">Escala segura (pentatónica)</div>' + noteChips(scalesFor(minor ? MIN_NAME[t] : MAJ_NAME[t], minor)[0].notes);
+    h += '<div class="lbl">Progresión</div><div class="pprogs">' + pracList().map(function (x, n) { return '<button data-pr="prog:' + n + '" class="' + (PR.prog === n ? 'on' : '') + '" title="' + esc(x.rom) + '">' + esc(x.tag || x.rom) + '</button>'; }).join('') + '</div>';
+    h += '<div class="vtbl">' + p.ch.map(function (c) { var ci = chordInfo(c); return '<div class="vrow"><div class="vch serif">' + esc(ci.name) + '<small>' + esc(c.rom) + '</small></div><div class="vin"><span>Notas del acorde</span><b>' + esc(ci.tones.join('  ')) + '</b><span>Escala o modo</span><b>' + esc(ci.mode) + ' · ' + esc(ci.scale.join(' ')) + '</b></div></div>'; }).join('') + '</div>';
+    h += '<div class="lbl">Ideas de figuras</div><ul class="dash">' + PRAC_FIG.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>';
+    return h;
+  }
+
   /* --- herramientas rápidas (Entrar, Escalas, Progresión, Círculo) y la cinta delgada que no tapa la letra --- */
   function svgIco(p) { return '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">' + p + '</svg>'; }
   var ICO_ENTRAR = svgIco('<path d="M3 12h11"/><path d="M10 7l5 5-5 5"/><path d="M19 5v14"/>');
@@ -1069,7 +1388,7 @@
   function qkHtml(fix) {
     function b(act, ico, lbl, on, ttl) { return '<button class="qkb' + (on ? ' on' : '') + '" data-act="' + act + '" title="' + ttl + '" aria-label="' + ttl + '">' + ico + '<small>' + lbl + '</small></button>'; }
     return '<div class="qk' + (fix ? ' fix' : '') + '">' +
-      b('entrada', ICO_ENTRAR, 'Entrar', false, 'Cómo entrar: pasar del canto anterior a este') +
+      b('entrada', ICO_ENTRAR, 'Entrar', state.panel === 'pasar', 'Cómo entrar: pasar de este canto al siguiente') +
       b('cinta-escalas', ICO_ESC, 'Escalas', state.cinta === 'escalas', 'Escalas para improvisar, en una cinta que no tapa la letra') +
       b('cinta-nuevo', ICO_PROG, 'Progresión', state.cinta === 'nuevo', 'Progresiones para un cántico nuevo, en una cinta que no tapa la letra') +
       b('panel-circulo', CIRC_ICON, 'Círculo', state.panel === 'circulo', 'Círculo de quintas (C)') + '</div>';
@@ -1089,7 +1408,8 @@
     return (minor ? PROG_MIN : PROG_MAJ).map(function (p) {
       return {
         rom: p.s.map(function (x) { return rows[x[0]].roman + (x[1] != null ? '/' + (x[1] + 1) : ''); }).join(' – '),
-        ch: p.s.map(function (x) { var r = rows[x[0]], nm = r.root + r.tri; return { n: x[1] != null ? nm + '/' + rows[x[1]].root : nm }; })
+        tag: p.tag || '',
+        ch: p.s.map(function (x) { var r = rows[x[0]], nm = r.root + r.tri; return { n: x[1] != null ? nm + '/' + rows[x[1]].root : nm, r: r.root, tri: r.tri, rom: r.roman, deg: x[0], bass: x[1] != null ? rows[x[1]].root : null }; })
       };
     });
   }
@@ -1106,14 +1426,14 @@
       cap = cur.n + ' · sirve sobre todos los acordes del tono';
     } else {
       var pr = nuevoProgs(root, K.minor), j2 = Math.min(state.cNew || 0, pr.length - 1), p = pr[j2];
-      play = '<button class="iconbtn" data-seq="' + esc(p.ch.map(function (c) { return c.n; }).join('|')) + '" data-kx="' + kk.idx + ':' + (kk.minor ? 1 : 0) + '" aria-label="Escuchar la progresión" title="Escuchar la progresión">▶︎</button>';
-      opts = pr.map(function (x, m) { return '<button class="' + (m === j2 ? 'on' : '') + '" data-cp="' + m + '">' + esc(x.rom) + '</button>'; }).join('');
+      play = '<button class="iconbtn" data-seq="' + esc(p.ch.map(function (c) { return c.n; }).join('|')) + '" data-beats="4" data-kx="' + kk.idx + ':' + (kk.minor ? 1 : 0) + '" aria-label="Escuchar la progresión" title="Escuchar la progresión">▶︎</button>';
+      opts = pr.map(function (x, m) { return '<button class="' + (m === j2 ? 'on' : '') + '" data-cp="' + m + '" title="' + esc(x.rom) + '">' + esc(x.tag || x.rom) + '</button>'; }).join('');
       body = '<div class="pch">' + p.ch.map(function (c, n) { return (n ? '<span class="ar">→</span>' : '') + chordChip(c.n, kk); }).join('') + '</div>';
       cap = 'Un acorde por compás · toca un acorde para ver cómo tocarlo';
     }
     var keyEl = keys.length > 1 ? '<button class="ckey" data-pk="' + (((state.pk || 0) + 1) % keys.length) + '" title="Cambiar de tono">' + esc(keyLabel(K.idx, K.minor)) + ' ⇄</button>' : '<span class="ckey">' + esc(keyLabel(K.idx, K.minor)) + '</span>';
     return '<div class="cinta"><div class="cwrap"><div class="crow"><div class="cseg"><button class="' + (tab === 'escalas' ? 'on' : '') + '" data-cintatab="escalas">Escalas</button><button class="' + (tab === 'nuevo' ? 'on' : '') + '" data-cintatab="nuevo">Progresión</button></div>' +
-      keyEl + play + '<button class="iconbtn" data-act="cinta-close" aria-label="Cerrar la cinta" title="Cerrar (Esc)">✕︎</button></div>' +
+      keyEl + play + helpBtn('tab', '') + '<button class="iconbtn" data-act="cinta-close" aria-label="Cerrar la cinta" title="Cerrar (Esc)">✕︎</button></div>' +
       '<div class="copts">' + opts + '</div><div class="cbody" title="' + esc(cap) + '">' + body + '</div></div></div>';
   }
   function retLbl() { return state.ret ? '← Canto' : '← Cancionero'; }
@@ -1135,12 +1455,12 @@
     h += '<div class="ldate"><label for="ldate">Fecha</label><input id="ldate" type="date" value="' + esc(curDate()) + '"></div>';
     var ids = validIds(), all = orderedList(), n = 0, prev = null;
     if (!ids.length) {
-      h += '<p class="empty">Todavía no hay cantos. Abre un canto y toca ☆ para agregarlo, o pega aquí la lista que ya tengas.</p>';
+      h += '<p class="empty">Todavía no hay cantos. Toca «Armar lista» para ir agregándolos por parte, o abre un canto y toca ☆. También puedes pegar una lista que ya tengas.</p>';
     } else {
       SECS.forEach(function (c) {
         var part = all.filter(function (i) { return secOf(i) === c; });
         if (c === 'O' && !part.length) return;
-        h += '<div class="lsec"><div class="lsh"><h2>' + secName(c) + '</h2><span class="mut">' + part.length + (part.length === 1 ? ' canto' : ' cantos') + '</span></div>';
+        h += '<div class="lsec">' + secHead(c, part.length);
         if (!part.length) h += '<p class="empty small">Sin cantos en esta parte.</p>';
         part.forEach(function (id, i) {
           if (prev) h += transHtml(state.byId[prev], state.byId[id]);
@@ -1153,7 +1473,7 @@
       return '<label class="role"><span>' + r[1] + '</span><input type="text" data-role="' + r[0] + '" value="' + esc(state.roles[r[0]] || '') + '" autocomplete="off" autocapitalize="words"></label>';
     }).join('') + '</div></div>';
     if (ids.length) h += '<div class="lbtns"><button class="btn" data-act="presentar">Presentar la lista</button></div>';
-    h += '<div class="lbtns"><button class="btn ' + (ids.length ? 'ghost' : '') + '" data-act="agregar">Agregar cantos</button><button class="btn ghost" data-act="pegar">Pegar una lista</button></div>';
+    h += '<div class="lbtns"><button class="btn ' + (ids.length ? 'ghost' : '') + '" data-act="armar">Armar lista</button><button class="btn ghost" data-act="pegar">Pegar una lista</button></div>';
     if (ids.length > 1) h += '<div class="lbtns"><button class="btn ghost" data-act="auto-ajuste">Ajustar tonos para que fluyan</button><button class="btn ghost" data-act="orig-tonos">Tonos originales</button></div>';
     if (ids.length) h += '<div class="lbtns"><button class="btn ghost" data-act="voz-h">Aplicar tonos de hombre</button><button class="btn ghost" data-act="voz-m">Aplicar tonos de mujer</button></div>';
     if (ids.length) h += '<div class="lbtns"><button class="btn ghost" data-act="guardar-lista">Guardar en listas anteriores</button><button class="btn danger" data-act="vaciar">Vaciar lista</button></div>';
@@ -1422,7 +1742,7 @@
     var all = liveIds(), i = all.indexOf(s.id);
     return '<div class="presbar"><button class="pb-x" data-act="salir-escenario" aria-label="Salir del modo en vivo">✕︎ Salir</button>' +
       '<div class="pb-t"><b>' + (i >= 0 ? (i + 1) + ' de ' + all.length : 'Fuera de la lista') + '</b><small>' + esc(state.pres.vl ? 'Lista anterior' : secName(secOf(s.id))) + ' · en vivo</small></div>' +
-      '<button class="pb-s" data-act="pres-jump">Buscar canto</button></div>' + qkHtml(true);
+      '<button class="pb-s" data-act="pres-jump">Buscar canto</button><button class="pb-h" data-help="page" aria-label="Ayuda: qué es esto" title="Ayuda">?</button></div>' + qkHtml(true);
   }
   function prow(s, num) {
     return '<button class="prow" data-pjump="' + s.id + '"><span class="pn">' + num + '</span><span class="name serif">' + esc(s.titulo) + '</span><span class="tone">' + esc(keyTxt(kStart(s, shiftOf(s.id)))) + '</span></button>';
@@ -1540,22 +1860,24 @@
 
   /* --- progresiones para un cántico nuevo (adoración) --- */
   var PROG_MAJ = [
-    { n: 'IV – I/3 – ii – V', s: [[3], [0, 2], [1], [4]], d: 'Arranca en el IV y el bajo baja por grados hasta el V, que pide volver. Muy buena para estrofas suaves.' },
+    { n: 'IV – I/3 – ii – V', tag: 'Tu ejemplo', s: [[3], [0, 2], [1], [4]], d: 'La del equipo: en D es G – D/F♯ – Em – A. Arranca en el IV y el bajo baja por grados hasta el V, que pide volver. Muy buena para estrofas suaves.' },
+    { n: 'I – IV – V – I', tag: 'La fácil', s: [[0], [3], [4], [0]], d: 'Solo el 1, el 4 y el 5: los acordes más fáciles de tocar y de seguir. Ideal para empezar a improvisar.' },
     { n: 'I – V/7 – vi – IV', s: [[0], [4, 6], [5], [3]], d: 'La progresión más usada en adoración. El bajo baja casi por grados y sirve igual para estrofa y coro.' },
     { n: 'vi – IV – I – V', s: [[5], [3], [0], [4]], d: 'Empieza en el relativo menor: más íntima y solemne. Buena para entrar en oración o para una estrofa.' }
   ];
   var PROG_MIN = [
+    { n: 'i – iv – v – i', tag: 'La fácil', s: [[0], [3], [4], [0]], d: 'Solo el 1, el 4 y el 5 del tono menor: simple y recogida. Ideal para empezar a improvisar.' },
     { n: 'i – VI – III – VII', s: [[0], [5], [2], [6]], d: 'La clásica de adoración en menor: amplia y de entrega.' },
     { n: 'i – iv – VI – VII', s: [[0], [3], [5], [6]], d: 'Va subiendo y abre al final: sirve para llevar el canto hacia el coro.' },
     { n: 'VI – III – VII – i', s: [[5], [2], [6], [0]], d: 'Empieza en lo mayor y cae en el menor: sensación de anhelo y esperanza.' }
   ];
   function nuevoHtml(root, minor) {
     var rows = diatonic(root, minor), kk = { idx: noteIdx(root), minor: minor }, list = minor ? PROG_MIN : PROG_MAJ;
-    var h = '<p class="cap" style="margin-top:0">Tres progresiones para adoración en ' + esc(keyLabel(kk.idx, minor)) + ', de cuatro acordes (un acorde por compás, 4 tiempos). Toca un acorde para ver cómo tocarlo en el piano.</p>';
+    var h = '<p class="cap" style="margin-top:0">Cuatro progresiones para adoración en ' + esc(keyLabel(kk.idx, minor)) + ', de cuatro acordes (un acorde por compás, 4 tiempos). Toca un acorde para ver cómo tocarlo en el piano.</p>';
     list.forEach(function (p) {
       var ch = p.s.map(function (x) { var r = rows[x[0]], nm = r.root + r.tri; return { n: x[1] != null ? nm + '/' + rows[x[1]].root : nm, bass: x[1] != null ? rows[x[1]].root : r.root }; });
       var rom = p.s.map(function (x) { return rows[x[0]].roman + (x[1] != null ? '/' + (x[1] + 1) : ''); }).join(' – ');
-      h += '<div class="scl"><div class="sh"><span class="sn">' + esc(rom) + '</span><button class="play" data-seq="' + esc(ch.map(function (c) { return c.n; }).join('|')) + '" data-kx="' + kk.idx + ':' + (minor ? 1 : 0) + '">▶︎ Escuchar</button></div>' +
+      h += '<div class="scl"><div class="sh"><span class="sn">' + (p.tag ? '<span class="mood">' + esc(p.tag) + '</span> ' : '') + esc(rom) + '</span><button class="play" data-seq="' + esc(ch.map(function (c) { return c.n; }).join('|')) + '" data-beats="4" data-kx="' + kk.idx + ':' + (minor ? 1 : 0) + '">▶︎ Escuchar</button></div>' +
         '<div class="pch">' + ch.map(function (c, i) { return (i ? '<span class="ar">→</span>' : '') + chordChip(c.n, kk); }).join('') + '</div>' +
         '<div class="fm">Bajo: ' + esc(ch.map(function (c) { return acc(c.bass); }).join(' – ')) + '</div><div class="hint">' + esc(p.d) + '</div></div>';
     });
@@ -1635,8 +1957,10 @@
     var r = route();
     // directo al inicio (con history.back() se hacía un bucle); desde Recursos, el círculo o el metrónomo regresa al canto de donde se abrieron
     if (a === 'home') { var rt = state.ret; if (rt && /^(recursos|circulo|metronomo|nuevo)$/.test(r.name)) { state.ret = null; go(rt); } else go('/'); }
-    else if (a === 'entrada') sheetEntrada(Number(id));
+    else if (a === 'entrada') { state.panel = state.panel === 'pasar' ? null : 'pasar'; keepScroll(function () {}); }
     else if (a === 'lista') go('/lista');
+    else if (a === 'armar') go('/armar');
+    else if (a === 'practica') go('/practica');
     else if (a === 'recursos') { state.from = null; state.ret = r.name === 'c' ? location.hash : null; go('/recursos'); }
     else if (a === 'circulo') { state.from = null; state.ret = r.name === 'c' ? location.hash : null; go('/circulo'); }
     else if (a === 'panel-open') { state.panel = state.panel ? null : (state.lastTab || 'acordes'); if (state.panel) state.lastTab = state.panel; keepScroll(function () {}); }
@@ -1734,7 +2058,7 @@
     var q = $('#q'); if (q) q.addEventListener('input', function () { state.q = q.value; refreshList(); });
   }
   document.addEventListener('click', function (e) {
-    var el = e.target.closest ? e.target.closest('[data-go],[data-filter],[data-act],[data-mv],[data-rm],[data-rk],[data-rmode],[data-ck],[data-play],[data-ckapply],[data-ptab],[data-pk],[data-cintatab],[data-cs],[data-cp],[data-chord],[data-vstyle],[data-vplay],[data-seq],[data-pseq],[data-adj],[data-sw],[data-note],[data-vz],[data-vzs],[data-pjump],[data-mt],[data-mtb],[data-vl],[data-unstar]') : null;
+    var el = e.target.closest ? e.target.closest('[data-go],[data-filter],[data-act],[data-mv],[data-rm],[data-rk],[data-rmode],[data-ck],[data-play],[data-ckapply],[data-ptab],[data-pr],[data-help],[data-add],[data-pk],[data-cintatab],[data-cs],[data-cp],[data-entk],[data-entm],[data-entd],[data-chord],[data-vstyle],[data-vplay],[data-seq],[data-pseq],[data-adj],[data-sw],[data-note],[data-vz],[data-vzs],[data-pjump],[data-mt],[data-mtb],[data-vl],[data-unstar]') : null;
     if (!el) return;
     var r = route(), a;
     if ((a = el.getAttribute('data-unstar'))) { var uid = Number(a); keepScroll(function () { state.list = state.list.filter(function (x) { return x !== uid; }); delete state.sec[uid]; delete state.semis[uid]; delete state.inotes[uid]; save(); }); toast('Quitado de la lista'); return; }
@@ -1748,7 +2072,9 @@
     }
     if ((a = el.getAttribute('data-seq'))) {
       var sk = (el.getAttribute('data-kx') || '').split(':'), kk = sk.length > 1 ? { idx: +sk[0], minor: sk[1] === '1' } : null;
-      playChordSeq(a.split('|').map(function (n) { var p = parseChord(n); return p ? midisOf(voicing(p, 'basic', kk)) : []; }), 1.5);
+      // las progresiones de un acorde por compás suenan 4 tiempos cada acorde, al tempo de adoración (50 a 100 BPM; si no, 70)
+      var bt = +el.getAttribute('data-beats') || 0, bpm0 = state.metro && state.metro.bpm >= 50 && state.metro.bpm <= 100 ? state.metro.bpm : 70;
+      playChordSeq(a.split('|').map(function (n) { var p = parseChord(n); return p ? midisOf(voicing(p, 'basic', kk)) : []; }), bt ? bt * 60 / bpm0 : 1.5);
       return;
     }
     if ((a = el.getAttribute('data-pseq'))) {
@@ -1793,6 +2119,12 @@
     if ((a = el.getAttribute('data-rm'))) { state.list = state.list.filter(function (x) { return x !== Number(a); }); delete state.sec[Number(a)]; delete state.semis[Number(a)]; save(); keepScroll(function () {}); return; }
     if ((a = el.getAttribute('data-ptab'))) { state.panel = a; state.lastTab = a; keepScroll(function () {}); return; }
     if ((a = el.getAttribute('data-pk'))) { state.pk = +a; keepScroll(function () {}); return; }
+    if ((a = el.getAttribute('data-pr'))) { pracAct(a); return; }
+    if ((a = el.getAttribute('data-help'))) { sheetHelp(a); return; }
+    if ((a = el.getAttribute('data-add'))) { sheetAddSong(a); return; }
+    if ((a = el.getAttribute('data-entk'))) { state.entK = { idx: +a, minor: !!(state.entK && state.entK.minor) }; keepScroll(function () {}); return; }
+    if ((a = el.getAttribute('data-entm'))) { state.entK = { idx: state.entK ? state.entK.idx : -1, minor: a === 'minor' }; keepScroll(function () {}); return; }
+    if ((a = el.getAttribute('data-entd'))) { state.entDir = a; keepScroll(function () {}); return; }
     if ((a = el.getAttribute('data-cintatab'))) { state.cinta = a; keepScroll(function () {}); return; }
     if ((a = el.getAttribute('data-cs'))) { state.cEsc = +a; keepScroll(function () {}); return; }
     if ((a = el.getAttribute('data-cp'))) { state.cNew = +a; keepScroll(function () {}); return; }
@@ -1848,6 +2180,7 @@
     }
   });
   window.addEventListener('hashchange', function () { var r = route(); render(); window.scrollTo(0, r.name === 'inicio' && !isWide() ? (state.homeY || 0) : 0); });
+  document.addEventListener('input', function (e) { var t = e.target; if (t && t.id === 'padvol') { PR.vol = (+t.value) / 100; if (padOut && actx) padOut.gain.setTargetAtTime(PR.vol * 0.35, actx.currentTime, 0.05); } });
   document.addEventListener('change', function (e) { var t = e.target; if (t && t.id === 'ldate') { state.ldate = t.value; save(); } });
   document.addEventListener('input', function (e) {
     var t = e.target; if (!t || !t.getAttribute) return;
@@ -1861,7 +2194,7 @@
   var wasWide = isWide(), fitT = 0;
   window.addEventListener('resize', function () {
     var w = isWide(); if (w !== wasWide) { wasWide = w; render(); return; }
-    clearTimeout(fitT); fitT = setTimeout(fitSong, 120);   // al hacer zoom o girar la pantalla se vuelve a ajustar
+    measureTools(); clearTimeout(fitT); fitT = setTimeout(fitSong, 120);   // al hacer zoom o girar la pantalla se vuelve a ajustar
   });
   if (window.matchMedia) { try { window.matchMedia('(prefers-color-scheme: light)').addEventListener('change', function () { if (state.theme === 'auto') applyTheme(); }); } catch (e) {} }
 
