@@ -504,3 +504,63 @@ body.haspanel.pres .song { padding-bottom: calc(50vh + 170px); }
 .mood { display: inline-block; font-size: 10px; letter-spacing: .14em; text-transform: uppercase; border: 1px solid var(--fg); border-radius: 12px; padding: 2px 9px; margin-right: 6px; color: var(--fg); }
 .tools.live .wrap { flex-direction: column; }
 @media (max-width: 400px) { .tb small { font-size: 8px; letter-spacing: 0; } }
+/* canto abierto desde una lista: Anterior y Siguiente arriba de la barra */
+.tools.nav .wrap { flex-direction: column; }
+.tools.nav .trow.nav { margin-bottom: 6px; }
+.tools.nav .trow.nav .tb { min-height: 54px; }
+body.hasnav { --tools-h: 128px; }
+body.hasnav .song { padding-bottom: 190px; }
+body.haspanel.hasnav .song { padding-bottom: calc(50vh + 170px); }
+@media (min-width: 900px) { body.haspanel.hasnav .song { padding-bottom: 190px; } }
+/* panel de recursos en pantalla ancha: todo lo demás se acomoda al ancho del panel (normal o grande) */
+@media (min-width: 900px) {
+  body.haspanel { --pw: 420px; }
+  body.haspanel.panelbig { --pw: 560px; }
+  body.haspanel .panel, body.haspanel .panel.big { width: var(--pw); }
+  body.haspanel .main { padding-right: var(--pw); }
+  body.haspanel .split .tools { right: var(--pw); }
+  body.haspanel .presbar { right: var(--pw); }
+}
+
+/* círculo de quintas a un toque, quitar de la lista desde el cancionero, cómo entrar */
+/* herramientas rápidas: Entrar, Escalas, Progresión y Círculo */
+.qk { display: flex; gap: 8px; margin: 0 0 14px; }
+.qkb { flex: 1 1 0; min-width: 0; height: 52px; border-radius: 12px; background: var(--btn); border: 1px solid var(--line); color: var(--fg); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
+.qkb small { font-size: 10px; letter-spacing: .03em; color: var(--mut); }
+.qkb.on { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+.qkb.on small { color: var(--bg); }
+@media (hover: hover) { .qkb:hover { background: var(--cardl); } .qkb.on:hover { background: var(--fg); } }
+.qk.fix { position: fixed; z-index: 9; top: calc(63px + env(safe-area-inset-top)); left: 0; right: 0; margin: 0; padding: 6px 12px; background: var(--bg); border-bottom: .75px solid var(--line); }
+.qk.fix .qkb { height: 46px; }
+body.pres .song { padding-top: calc(138px + env(safe-area-inset-top)); }
+@media (min-width: 900px) { .qk.fix { padding-left: 24px; padding-right: 24px; } body.haspanel .qk.fix { right: var(--pw, 420px); } }
+/* la cinta: delgada, pegada a la barra de abajo; la letra sigue visible arriba y se puede subir con el dedo */
+.cinta { position: fixed; z-index: 7; left: 0; right: 0; bottom: calc(var(--tools-h) + env(safe-area-inset-bottom)); background: var(--bg); border-top: 1px solid var(--line); box-shadow: 0 -8px 22px rgba(0, 0, 0, .3); }
+.cwrap { max-width: 700px; margin: 0 auto; padding: 8px 12px 8px; }
+.crow { display: flex; align-items: center; gap: 6px; }
+.cseg { display: flex; flex: 1; gap: 6px; min-width: 0; }
+.cseg button { flex: 1; height: 36px; border-radius: 18px; border: 1px solid var(--line); font-size: 13px; color: var(--mut); }
+.cseg button.on { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+.ckey { font-family: Georgia, Gelasio, serif; font-size: 17px; font-style: italic; padding: 0 6px; white-space: nowrap; }
+.cinta .iconbtn { min-width: 38px; height: 38px; border-radius: 19px; background: var(--btn); color: var(--fg); font-size: 15px; }
+.copts { display: flex; gap: 6px; margin-top: 6px; overflow-x: auto; scrollbar-width: none; }
+.copts::-webkit-scrollbar { display: none; }
+.copts button { flex: none; height: 32px; padding: 0 12px; border-radius: 16px; border: 1px solid var(--line); font-size: 12px; color: var(--mut); white-space: nowrap; }
+.copts button.on { color: var(--fg); border-color: var(--fg); font-weight: 700; }
+.cbody { margin-top: 6px; overflow-x: auto; scrollbar-width: none; }
+.cbody::-webkit-scrollbar { display: none; }
+.cinta .nts, .cinta .pch { flex-wrap: nowrap; }
+.cinta .nt { flex: none; min-width: 44px; font-size: 19px; padding: 6px 10px; }
+.cinta .cch { flex: none; min-height: 40px; font-size: 17px; }
+.csub { margin-top: 5px; font-size: 11px; color: var(--mut); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+body.hascinta .song { padding-bottom: calc(var(--tools-h) + 190px); }
+@media (min-width: 900px) {
+  .split .cinta { left: var(--side); }
+  body.stage .split .cinta { left: 0; }
+  body.haspanel .split .cinta { right: var(--pw, 420px); }
+}
+.row .star { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; height: 44px; margin: -10px -6px -10px 0; font-size: 18px; }
+@media (hover: hover) { .row .star:hover { color: var(--mut); } }
+.opt.tabs { grid-template-columns: repeat(5, 1fr); }
+.tag.entb { border-color: var(--fg); }
+.rkeys { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
