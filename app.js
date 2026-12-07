@@ -52,7 +52,9 @@
     stage: false, wake: null, msg: '',
     inst: VINST[LS.get('inst', 'alto')] ? LS.get('inst', 'alto') : 'alto', rawDoc: null,   // vientos: instrumento elegido y los cantos tal como llegaron
     vox: [1, 2, 3].indexOf(LS.get('vox', 1)) >= 0 ? LS.get('vox', 1) : 1,                   // vientos: qué voz toco (1 = melodía, 2 = tercera arriba, 3 = quinta arriba)
-    vfix: LS.get('vfix', { all: {}, n: {} })                                                // vientos, 3.ª voz: all = canto con quinta justa en todas; n = nota por nota
+    lsp: [0, 1, 2, 3].indexOf(LS.get('lsp', 0)) >= 0 ? LS.get('lsp', 0) : 0,               // separación entre letras de la letra (los acordes siguen sobre su sílaba)
+    lgap: [0, 1, 2].indexOf(LS.get('lgap', 0)) >= 0 ? LS.get('lgap', 0) : 0,                // separación entre renglones
+    vfix: LS.get('vfix', { all: {}, n: {} })                                              // vientos, 3.ª voz: all = canto con quinta justa en todas; n = nota por nota
   };
   function isPerfectFix(k) { var f = state.vfix, id = String(k).split(':')[0]; return f.n[k] !== undefined ? !!f.n[k] : !!f.all[id]; }
 
@@ -156,7 +158,7 @@
   function norm(s) { return String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase(); }
   function sortKey(s) { return norm(s).replace(/^[^a-z0-9ñ]+/, ''); }   // el orden y las letras ignoran signos como ¿ o ¡
   function $(sel, el) { return (el || document).querySelector(sel); }
-  function save() { LS.set('semis', state.semis); LS.set('lista', state.list); LS.set('theme', state.theme); LS.set('notation', state.notation); LS.set('size', state.size); LS.set('res', state.res); LS.set('ck', state.ck); LS.set('lsec', state.sec); LS.set('lhist', state.hist); LS.set('ldate', state.ldate); LS.set('fit', state.fit); LS.set('vstyle', state.vstyle); LS.set('lroles', state.roles); LS.set('lnotes', state.inotes); LS.set('voz', state.voz); LS.set('bpm', state.bpm); LS.set('metro', state.metro); }
+  function save() { LS.set('semis', state.semis); LS.set('lista', state.list); LS.set('theme', state.theme); LS.set('notation', state.notation); LS.set('size', state.size); LS.set('res', state.res); LS.set('ck', state.ck); LS.set('lsec', state.sec); LS.set('lhist', state.hist); LS.set('ldate', state.ldate); LS.set('fit', state.fit); LS.set('vstyle', state.vstyle); LS.set('lroles', state.roles); LS.set('lnotes', state.inotes); LS.set('voz', state.voz); LS.set('lsp', state.lsp); LS.set('lgap', state.lgap); LS.set('bpm', state.bpm); LS.set('metro', state.metro); }
 
   var MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
   function proximoDomingo() {
@@ -178,7 +180,7 @@
     c.cuerpo = (s.cuerpo || []).map(function (b) {
       var n = {}, q; for (q in b) n[q] = b[q];
       if (b.k === 'line' && b.c) n.t = b.t.replace(/\[([^\]]*)\]/g, function (m, g) { return '[' + t1(g) + ']'; });
-      else if (b.k === 'label' && b.wk) n.wk = viKey(b.wk, inst.off);
+      else if ((b.k === 'label' || b.k === 'sub') && b.wk) n.wk = viKey(b.wk, inst.off);
       else if (b.k === 'note') n.v = t1(b.v);
       return n;
     });
@@ -803,6 +805,8 @@
     if (state.pres && r.name !== 'c') presCleanup();   // al salir del canto termina la presentación
     if (r.name !== 'c' || String(r.id) !== state.tmpId) { state.tmp = {}; state.tmpId = null; }   // el tono movido en el cancionero normal se regresa al salir del canto
     document.documentElement.style.setProperty('--fs', state.size + 'px');
+    document.documentElement.style.setProperty('--lsp', [0, 0.04, 0.08, 0.14][state.lsp] + 'em');
+    document.documentElement.style.setProperty('--lgap', [0, 8, 16][state.lgap] + 'px');
     if (r.name === 'c' && state.byId[r.id]) main = viewSong(state.byId[r.id]);
     else if (r.name === 'lista') main = viewList();
     else if (r.name === 'armar') main = viewArmar();
@@ -900,6 +904,14 @@
       return '<button class="chip' + (state.kf === id ? ' on' : '') + '" data-kf="' + id + '" aria-label="Tono ' + esc(keyLabel(x.idx, x.minor)) + ', ' + x.n + ' cantos">' + esc(keyLabel(x.idx, x.minor)) + '<small>' + x.n + '</small></button>';
     }).join('');
   }
+  // cambio rápido de instrumento, de un toque: acordes (piano, guitarra, bajo) y vientos juntos; si es de la otra versión, la abre
+  var INSTR_SHORT = { piano: 'Teclado', guitarra: 'Guitarra', bajo: 'Bajo', alto: 'Sax alto', tenor: 'Sax tenor', soprano: 'Sax soprano', trompeta: 'Trompeta', flauta: 'Flauta' };
+  function instQuick() {
+    var cur = VI ? state.inst : G0;
+    return '<div class="instbar"><span class="lbl">Tu instrumento</span><div class="chips">' + Object.keys(INSTR_SHORT).map(function (k) {
+      return '<button class="chip' + (cur === k ? ' on' : '') + '" data-pickinst="' + k + '">' + esc(INSTR_SHORT[k]) + '</button>';
+    }).join('') + '</div></div>';
+  }
   // vientos: el instrumento (las notas se escriben distinto para cada uno)
   function instBar() {
     return '<div class="instbar"><span class="lbl">Tu instrumento</span><div class="chips">' + VINST_ORDER.map(function (k) {
@@ -967,8 +979,7 @@
     var h = '<div class="top"><svg class="ic" aria-label="Área de alabanza"><use href="#ic"/></svg><div class="top-actions"><button class="menubtn" data-act="menu" aria-label="Menú" title="Listas y herramientas">☰︎ Menú</button>' + helpBtn('page') + '<button class="iconbtn" data-act="ajustes" aria-label="Ajustes" title="Ajustes">⚙︎</button></div></div>';
     h += '<div class="eyebrow">Área de alabanza' + (VI ? ' · Vientos' : '') + '</div><h1>' + (VI ? 'Cantos para <i>vientos</i>' : 'Nuestros <i>cantos</i>') + '</h1>';
     if (!state.total) return h + '<p class="sub">Todavía no hay cantos en este dispositivo.</p>' + importCard();
-    if (VI) h += instBar();
-    else if (G0) h += '<div class="instbar"><span class="lbl">Tu instrumento</span><div class="chips"><button class="chip on" data-act="instrumento">' + esc(INSTR[G0].n) + ' ⇄</button></div></div>';
+    h += instQuick();
     var up = pubUpcoming();
     if (up) h += '<button class="card pubcard" data-go="g/' + esc(up.fecha) + '"><span class="eyebrow">Lista del equipo</span><span class="pubd serif">' + esc(dateLabel(up.fecha)) + '</span><span class="mut">' + (up.items || []).length + ' cantos · toca para verla</span></button>';
     var nl = validIds().length;
@@ -1031,6 +1042,7 @@
     var vz = state.voz[s.id] || {};
     h += '<div class="tags"><span class="tag"><b>Tono ' + esc(kn) + '</b></span>';
     h += '<button class="tag vzt" data-act="vista" title="Abrir este mismo canto en la otra versión">' + (VI ? 'Ver acordes' : 'Ver melodía') + ' ⇄</button>';
+    if (!VI && G0) h += '<button class="tag vzt instt" data-act="instrumento" title="Cambiar de instrumento">' + esc(INSTR_SHORT[G0] || INSTR[G0].n) + ' ⇄</button>';
     if (VI) h += '<button class="tag vzt instt" data-act="inst" title="Cambiar de instrumento">' + esc(VINST[state.inst].n) + (s.wr && s.wr.length ? ' · lees en ' + esc(acc(viKey(s.wr[0], shift))) : '') + ' ⇄</button>';
     // un canto que ya trae sus voces escritas (rojo / azul, como el medley) no usa el selector: se ve tal cual
     var voxOn = VI && !s.cuerpo.some(function (b) { return b.k === 'line' && b.c && /\{[23]\}/.test(b.t); });
@@ -1052,7 +1064,7 @@
     var vk = { tonic: ctx.tonic, minor: ctx.minor, flats: ctx.flats }, bi = 0;   // vientos: tono (escrito) de la parte que se está leyendo, para armar la 2.ª y 3.ª voz
     s.cuerpo.forEach(function (b) {
       bi++; vk.id = s.id + ':' + bi;
-      if (b.k === 'label' && b.wk) { var wp = parseKey(b.wk), wt = (wp.idx + shift + 120) % 12; vk = { tonic: wt, minor: wp.minor, flats: useFlats(wt, wp.minor) }; vk.id = s.id + ':' + bi; }
+      if ((b.k === 'label' || b.k === 'sub') && b.wk) { var wp = parseKey(b.wk), wt = (wp.idx + shift + 120) % 12; vk = { tonic: wt, minor: wp.minor, flats: useFlats(wt, wp.minor) }; vk.id = s.id + ':' + bi; }
       if (b.k === 'label') h += '<div class="sec">' + esc(b.v) + '</div>';
       else if (b.k === 'blank') h += '<div class="gap"></div>';
       else if (b.k === 'sub') h += '<div class="sub-t">' + esc(b.v) + '</div>';
@@ -2097,6 +2109,9 @@
   }
   function sheetTexto() {
     var b = sheet('<h2>Texto y <i>pantalla</i></h2><div class="lbl">Tamaño de la letra</div><div class="step"><button data-sz="-1">A−</button><span>' + state.size + ' pt</span><button data-sz="1">A+</button></div>' +
+      '<div class="lbl">Separación entre letras</div>' + opts('lsp', String(state.lsp), [['0', 'Normal'], ['1', 'Amplia'], ['2', 'Más amplia'], ['3', 'Máxima']]) +
+      '<div class="lbl">Separación entre renglones</div>' + opts('lgap', String(state.lgap), [['0', 'Normal'], ['1', 'Amplia'], ['2', 'Más amplia']]) +
+      '<p class="mut" style="font-size:13px;margin:-6px 0 14px">Abre la letra sin mover los acordes: cada uno queda sobre su sílaba.</p>' +
       '<div class="lbl">Modo</div>' + opts('tema', state.theme, [['dark', 'Nocturno'], ['light', 'Claro'], ['auto', 'Automático']]) +
       '<div class="lbl">Renglones</div>' + opts('fit', state.fit ? '1' : '0', [['1', 'Ajustar al ancho'], ['0', 'Partir renglones']]) +
       '<p class="mut" style="font-size:13px;margin:-6px 0 14px">Ajustar al ancho reduce un poco la letra para que cada renglón quepa entero y los acordes queden siempre sobre su sílaba.</p>' +
@@ -2104,6 +2119,8 @@
     b.addEventListener('click', function (e) {
       var t = e.target, a;
       if ((a = t.getAttribute('data-sz'))) { state.size = Math.max(13, Math.min(30, state.size + parseInt(a, 10))); save(); b.remove(); render(); sheetTexto(); }
+      else if ((a = t.getAttribute('data-lsp'))) { state.lsp = +a; save(); b.remove(); render(); sheetTexto(); }
+      else if ((a = t.getAttribute('data-lgap'))) { state.lgap = +a; save(); b.remove(); render(); sheetTexto(); }
       else if ((a = t.getAttribute('data-tema'))) { state.theme = a; save(); b.remove(); render(); sheetTexto(); }
       else if ((a = t.getAttribute('data-fit'))) { state.fit = a === '1'; save(); b.remove(); render(); sheetTexto(); }
       else if (t.hasAttribute('data-escenario')) { b.remove(); doAct('escenario', route().id); }

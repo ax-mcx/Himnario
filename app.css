@@ -84,19 +84,19 @@ h1 { font-size: 36px; line-height: 1.1; margin: 6px 0 4px; letter-spacing: -.005
 [data-theme="light"] .v3 { color: #1f57c3; text-decoration-color: #1f57c3; }
 .songbody { --bfs: var(--fs); font-size: var(--bfs); font-kerning: none; font-variant-ligatures: none; -webkit-text-size-adjust: none; text-size-adjust: none; }
 .songbody.fit { font-size: calc(var(--bfs) * var(--k, 1)); }
-.ln { display: flex; flex-wrap: wrap; font-size: 1em; line-height: 1.25; margin: 2px 0 6px; }
+.ln { display: flex; flex-wrap: wrap; font-size: 1em; line-height: 1.25; margin: 2px 0 calc(6px + var(--lgap, 0px)); }
 .measure .ln { flex-wrap: nowrap; width: max-content; }
 .measure .pl { white-space: pre; width: max-content; }
 /* el acorde cuelga de su sílaba (posición absoluta, en em): nunca empuja la letra, y al hacer zoom se mueve junto con ella */
 .sg { display: inline-block; position: relative; }
 .sg .c { position: absolute; left: 0; bottom: 100%; font-weight: 700; font-size: .92em; line-height: 1.15; padding-bottom: .04em; white-space: pre; }
-.sg .w { white-space: pre; }
+.sg .w { white-space: pre; letter-spacing: var(--lsp, 0em); }
 .ln .wd { margin-top: 1.25em; }
 .ln.chords .wd { margin-top: 0; }
 .ln.chords .sg { display: inline-flex; flex-direction: column; }
 .ln.chords .sg .w { display: none; }
 .ln.chords .sg .c { position: static; min-height: 1.3em; padding-right: 1.1em; }
-.pl { font-size: 1em; line-height: 1.35; margin: 2px 0 6px; white-space: pre-wrap; }
+.pl { font-size: 1em; line-height: 1.35; margin: 2px 0 calc(6px + var(--lgap, 0px)); white-space: pre-wrap; letter-spacing: var(--lsp, 0em); }
 .gap { height: 10px; }
 
 .tools { position: fixed; left: 0; right: 0; bottom: 0; z-index: 6; background: var(--bg); border-top: .75px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
