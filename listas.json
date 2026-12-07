@@ -3,6 +3,15 @@
   "nota": "Listas del equipo. Se publican junto con la app: todos las ven al abrir el cancionero. Solo llevan nombres de cantos y tonos, nunca la letra.",
   "listas": [
     {
+      "fecha": "2026-12-13",
+      "items": [
+        { "t": "Danza de amor", "tono": "Em", "sec": "A", "n": "Medley" },
+        { "t": "Cantos de liberación", "tono": "Bm", "sec": "A", "n": "Medley" },
+        { "t": "La mesa", "tono": "Am", "sec": "A", "n": "Medley" }
+      ],
+      "privilegios": {}
+    },
+    {
       "fecha": "2026-12-06",
       "items": [
         { "t": "Desierto en paraíso", "tono": "Gm", "sec": "A", "n": "EBH" },
