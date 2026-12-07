@@ -908,10 +908,11 @@
   // cambio rápido de instrumento, de un toque: acordes (piano, guitarra, bajo) y vientos juntos; si es de la otra versión, la abre
   var INSTR_SHORT = { piano: 'Teclado', guitarra: 'Guitarra', bajo: 'Bajo', alto: 'Sax alto', tenor: 'Sax tenor', soprano: 'Sax soprano', trompeta: 'Trompeta', flauta: 'Flauta', bateria: 'Batería' };
   function instQuick() {
-    var cur = VI ? state.inst : G0;
-    return '<div class="instbar"><span class="lbl">Tu instrumento</span><div class="chips">' + Object.keys(INSTR_SHORT).map(function (k) {
-      return '<button class="chip' + (cur === k ? ' on' : '') + '" data-pickinst="' + k + '">' + esc(INSTR_SHORT[k]) + '</button>';
-    }).join('') + '</div></div>';
+    var cur = VI ? state.inst : G0, open = !!state.instOpen;
+    return '<div class="instbar"><span class="lbl">Tu instrumento</span><button class="tag vzt instt' + (open ? ' on' : '') + '" data-act="inst-toggle" aria-expanded="' + open + '">' + esc(INSTR_SHORT[cur] || 'Elegir') + (open ? ' ▴' : ' ⇄') + '</button>' +
+      (open ? '<div class="chips">' + Object.keys(INSTR_SHORT).map(function (k) {
+        return '<button class="chip' + (cur === k ? ' on' : '') + '" data-pickinst="' + k + '">' + esc(INSTR_SHORT[k]) + '</button>';
+      }).join('') + '</div>' : '') + '</div>';
   }
   // vientos: el instrumento (las notas se escriben distinto para cada uno)
   function instBar() {
@@ -941,7 +942,7 @@
   }
   function pickInst(k) {
     var x = INSTR[k]; if (!x) return;
-    G0 = k; try { localStorage.setItem('c_instr', k); sessionStorage.removeItem('c_noredir'); } catch (e) {}
+    G0 = k; state.instOpen = false; try { localStorage.setItem('c_instr', k); sessionStorage.removeItem('c_noredir'); } catch (e) {}
     var o = $('.pick'); if (o) o.remove();
     if (x.g === 'v') {
       try { localStorage.setItem('v_inst', JSON.stringify(k)); } catch (e) {}
@@ -2343,7 +2344,8 @@
       try { if (vs) sessionStorage.setItem('c_goto', JSON.stringify({ t: vs.titulo, a: vs.autor || '' })); sessionStorage.setItem('c_noredir', '1'); } catch (e) {}
       location.href = VI ? '../' : 'vientos/';
     }
-    else if (a === 'inst') keepScroll(function () { setInst(VINST_ORDER[(VINST_ORDER.indexOf(state.inst) + 1) % VINST_ORDER.length]); });
+    else if (a === 'inst') showChooser(false);
+    else if (a === 'inst-toggle') { state.instOpen = !state.instOpen; var ib = $('.instbar'); if (ib) ib.outerHTML = instQuick(); }
     else if (a === 'notas') sheetNotas();
     else if (a === 'notas-ciclo') { state.notation = state.notation === 'abc' ? 'num' : 'abc'; save(); keepScroll(function () {}); }
     else if (a === 'ajustes-canto') sheetTexto();

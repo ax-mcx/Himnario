@@ -717,3 +717,4 @@ body.hascinta .song { padding-bottom: calc(var(--tools-h) + 190px); }
 .drl { margin: 24px 0 8px; }
 .drl summary { cursor: pointer; color: var(--mut); font-size: 14px; padding: 8px 0; }
 .drl .pl { margin-left: 2px; }
+.instbar .chips { flex-wrap: wrap; overflow: visible; gap: 8px; margin-top: 10px; }
