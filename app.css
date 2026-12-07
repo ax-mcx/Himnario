@@ -744,3 +744,19 @@ body.hascinta .song { padding-bottom: calc(var(--tools-h) + 190px); }
 .dlb.nx { flex: 1; background: var(--fg); color: var(--bg); }
 .dlb:disabled { opacity: .3; }
 body.pres .drlive { padding-top: calc(14px + env(safe-area-inset-top)); }
+
+/* batería en vivo, versión de una sola pantalla: todas las partes con su ritmo */
+.drl-rows { margin-top: 6px; text-align: left; }
+.drl-grp { margin: 22px 0 6px; font-size: 12px; letter-spacing: .2em; text-transform: uppercase; color: var(--mut); }
+.drl-row { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 12px; width: 100%; padding: 14px 12px; margin: 0; border: 0; border-bottom: .75px solid var(--line); border-left: 4px solid transparent; background: none; color: var(--fg); text-align: left; }
+.drl-row.cur { background: var(--card); border-left-color: var(--fg); }
+.drl-p { font-family: Georgia, serif; font-size: 22px; line-height: 1.15; flex: 1 1 auto; min-width: 0; }
+.drl-rt { font-family: Georgia, serif; font-weight: 700; font-size: 30px; line-height: 1.1; text-align: right; flex: 0 1 auto; }
+.drl-rt.none { color: var(--mut); font-weight: 400; }
+.drl-nt { flex: 1 0 100%; font-size: 15px; line-height: 1.35; color: var(--mut); }
+.drl-row.cur .drl-nt { color: var(--fg); }
+.drlive .drl-n { margin-top: 18px; }
+.drl-song { margin: 20px 0 10px; text-align: left; font-size: 24px; }
+.dlb.nx { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; text-align: left; padding: 0 18px; gap: 2px; }
+.dlb.nx small { font-size: 12px; letter-spacing: .12em; text-transform: uppercase; opacity: .7; }
+.dlb.nx b { font-size: 20px; font-weight: 400; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
