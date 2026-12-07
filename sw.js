@@ -1,6 +1,6 @@
-// Cancionero · Vientos. Funciona sin internet. Vive en /vientos/ y comparte el sitio con el cancionero principal:
+﻿// Cancionero · Vientos. Funciona sin internet. Vive en /vientos/ y comparte el sitio con el cancionero principal:
 // por eso solo toca sus propias copias (las que empiezan con "vientos-").
-var VERSION = 'vientos-v3';
+var VERSION = 'vientos-v5';
 var SHELL = ['./', 'index.html', '../app.css', '../app.js', 'manifest.webmanifest', '../icons/icon-180.png', '../icons/icon-192.png', '../icons/icon-512.png'];
 
 self.addEventListener('install', function (e) {
@@ -34,3 +34,4 @@ self.addEventListener('fetch', function (e) {
     })
   );
 });
+

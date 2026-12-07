@@ -28,7 +28,7 @@
 
   var state = {
     songs: [], byId: {}, total: 0,
-    q: '', filter: 'todos',
+    q: '', filter: 'todos', kf: '',          // kf: filtro por tono ('' = todos; '4m' = Em)
     theme: LS.get('theme', 'dark'),         // dark | light | auto
     notation: LS.get('notation', 'abc') === 'num' ? 'num' : 'abc',    // abc (cifrado americano C D E F) | num (1 4 5)
     size: LS.get('size', 17),
@@ -50,8 +50,11 @@
     cs: null, trOpen: {}, pg: [],
     res: LS.get('res', { idx: 0, minor: false }), ck: LS.get('ck', { k: 0, minor: false }), from: null,
     stage: false, wake: null, msg: '',
-    inst: VINST[LS.get('inst', 'alto')] ? LS.get('inst', 'alto') : 'alto', rawDoc: null   // vientos: instrumento elegido y los cantos tal como llegaron
+    inst: VINST[LS.get('inst', 'alto')] ? LS.get('inst', 'alto') : 'alto', rawDoc: null,   // vientos: instrumento elegido y los cantos tal como llegaron
+    vox: [1, 2, 3].indexOf(LS.get('vox', 1)) >= 0 ? LS.get('vox', 1) : 1,                   // vientos: qué voz toco (1 = melodía, 2 = tercera arriba, 3 = quinta arriba)
+    vfix: LS.get('vfix', { all: {}, n: {} })                                                // vientos, 3.ª voz: all = canto con quinta justa en todas; n = nota por nota
   };
+  function isPerfectFix(k) { var f = state.vfix, id = String(k).split(':')[0]; return f.n[k] !== undefined ? !!f.n[k] : !!f.all[id]; }
 
   /* ---------- música ---------- */
   var SHARP = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
@@ -88,6 +91,38 @@
     var n = (ctx.shift === 0 && orig) ? orig : spell(idx, ctx.flats);
     if (ctx.mode === 'solfa') return SOL[n.charAt(0)] + acc(n.slice(1));
     return acc(n);
+  }
+
+  /* vientos: 2.ª y 3.ª voz. Cada nota de la melodía se cambia por la tercera o la quinta de arriba DENTRO del tono del canto
+     (escala mayor o menor natural): la tercera es de 3 o 4 semitonos según el grado, por eso no sirve sumar un número fijo. */
+  var SC_MAJ = [0, 2, 4, 5, 7, 9, 11], SC_MIN = [0, 2, 3, 5, 7, 8, 10];
+  // devuelve { pc, dim }: dim = la quinta de la escala sale disminuida (7.º grado de mayor, 2.º de menor); con perfect se cambia por la quinta justa
+  function harmPc(pc, tonic, minor, steps, perfect) {
+    var sc = minor ? SC_MIN : SC_MAJ, off = (pc - tonic + 120) % 12, d = sc.indexOf(off), r;
+    if (d >= 0) {
+      r = (tonic + sc[(d + steps) % 7]) % 12;                                    // nota de la escala: grado + 2 (tercera) o + 4 (quinta)
+      if (steps === 4 && (r - pc + 12) % 12 === 6) return { pc: perfect ? (pc + 7) % 12 : r, dim: true };
+      return { pc: r, dim: false };
+    }
+    if (steps === 4) return { pc: (pc + 7) % 12, dim: false };                   // nota fuera de la escala: quinta justa
+    return { pc: sc.indexOf((off + 3) % 12) >= 0 ? (pc + 3) % 12 : (pc + 4) % 12, dim: false };   // tercera: la menor si cae en la escala, si no la mayor
+  }
+  // texto de notas (en letras, con # y b) -> la misma línea en la voz pedida; lo marcado {2} {3} ya es esa voz y no se toca.
+  // key(i) da el nombre de cada nota para los ajustes a mano; isPerfect(key) dice si esa nota va con quinta justa. Regresa { t, dm } (dm: notas con quinta disminuida)
+  function voiceText(raw, tonic, minor, flats, voice, key, isPerfect) {
+    var dm = {};
+    if (voice < 2) return { t: raw, dm: dm };
+    var col = false;
+    var t = raw.split(/(\s+)/).map(function (tk, i) {
+      if (/^\{[23]\}$/.test(tk)) { col = true; return tk; }
+      if (tk === '{/}') { col = false; return tk; }
+      var m = /^(\(*)([A-G][#b]?)([^A-Za-z0-9\s]*)$/.exec(tk);
+      if (!m || col) return tk;
+      var k = key(i), h = harmPc(noteIdx(m[2]), tonic, minor, voice === 2 ? 2 : 4, isPerfect(k));
+      if (h.dim) dm[i] = k;
+      return m[1] + spell(h.pc, flats) + m[3];
+    }).join('');
+    return { t: t, dm: dm };
   }
 
   // acorde: raiz, sufijo, bajo -> texto transpuesto
@@ -143,6 +178,7 @@
     c.cuerpo = (s.cuerpo || []).map(function (b) {
       var n = {}, q; for (q in b) n[q] = b[q];
       if (b.k === 'line' && b.c) n.t = b.t.replace(/\[([^\]]*)\]/g, function (m, g) { return '[' + t1(g) + ']'; });
+      else if (b.k === 'label' && b.wk) n.wk = viKey(b.wk, inst.off);
       else if (b.k === 'note') n.v = t1(b.v);
       return n;
     });
@@ -850,6 +886,20 @@
     if (VI) return chip('todos', 'Todos') + chip('Júbilo', 'Júbilo') + chip('Adoración', 'Adoración') + chip('Ministración', 'Ministración') + chip('lista', 'Lista (' + state.list.length + ')');
     return chip('todos', 'Todos') + chip('Alabanza', 'Alabanza') + chip('Adoración', 'Adoración') + chip('lista', 'Lista (' + state.list.length + ')');
   }
+  /* filtro por tono: solo salen los tonos que de verdad tienen cantos, con cuántos hay en cada uno */
+  function keyId(t) { var k = parseKey(t); return k.idx + (k.minor ? 'm' : ''); }
+  function keyChipsHtml() {
+    var cnt = {};
+    state.songs.forEach(function (s) {
+      var seen = {};
+      (s.tonos || []).forEach(function (t) { var id = keyId(t); if (seen[id]) return; seen[id] = 1; var k = parseKey(t); (cnt[id] = cnt[id] || { n: 0, idx: k.idx, minor: k.minor }).n++; });
+    });
+    var ids = Object.keys(cnt).sort(function (a, b) { var x = cnt[a], y = cnt[b]; return (x.minor ? 1 : 0) - (y.minor ? 1 : 0) || x.idx - y.idx; });
+    return '<button class="chip' + (!state.kf ? ' on' : '') + '" data-kf="">Todos</button>' + ids.map(function (id) {
+      var x = cnt[id];
+      return '<button class="chip' + (state.kf === id ? ' on' : '') + '" data-kf="' + id + '" aria-label="Tono ' + esc(keyLabel(x.idx, x.minor)) + ', ' + x.n + ' cantos">' + esc(keyLabel(x.idx, x.minor)) + '<small>' + x.n + '</small></button>';
+    }).join('');
+  }
   // vientos: el instrumento (las notas se escriben distinto para cada uno)
   function instBar() {
     return '<div class="instbar"><span class="lbl">Tu instrumento</span><div class="chips">' + VINST_ORDER.map(function (k) {
@@ -900,15 +950,17 @@
       if (state.filter === 'lista' && state.list.indexOf(s.id) < 0) return;
       if (state.filter !== 'todos' && state.filter !== 'lista' && s.seccion !== state.filter) return;
       if (q && norm(s.titulo).indexOf(q) < 0 && !(s.autor && norm(s.autor).indexOf(q) >= 0)) return;
+      if (state.kf && !(s.tonos || []).some(function (t) { return keyId(t) === state.kf; })) return;
       var L = sortKey(s.titulo).charAt(0).toUpperCase();
       if (!q && L !== last) { out += '<li class="letter" aria-hidden="true">' + esc(L) + '</li>'; last = L; }
       out += row(s, curId); n++;
     });
-    return n ? out : '<li class="empty">No hay cantos con ese nombre.</li>';
+    return n ? out : '<li class="empty">' + (state.kf ? 'No hay cantos con ese nombre en ese tono.' : 'No hay cantos con ese nombre.') + '</li>';
   }
   function refreshList() {
     var l = $('#list'); if (l) l.innerHTML = listHtml();
     var c = $('#chips'); if (c) c.innerHTML = chipsHtml();
+    var k = $('#kchips'); if (k) k.innerHTML = keyChipsHtml();
   }
 
   function homeBody() {
@@ -923,6 +975,7 @@
     h += '<div class="armrow"><button class="armbtn" data-act="armar"><span class="ai">' + ico('list', 22) + '</span><span class="at"><b class="serif">Armar la lista</b><small>' + nl + (nl === 1 ? ' canto' : ' cantos') + ' · ' + esc(dateLabel(curDate()).replace(/^\S+ /, '').replace(' de 20', ' 20')) + '</small></span></button><button class="armbtn" data-act="practica"><span class="ai">' + ico('wave', 22) + '</span><span class="at"><b class="serif">Práctica</b><small>Pad, escalas y progresiones</small></span></button></div>';
     h += '<input id="q" class="search" type="search" placeholder="Buscar por nombre" value="' + esc(state.q) + '" autocomplete="off" autocapitalize="none" spellcheck="false">';
     h += '<div class="chips" id="chips">' + chipsHtml() + '</div>';
+    h += '<div class="lbl kflbl">Tono' + (VI ? ' (en concierto)' : '') + '</div><div class="chips kchips" id="kchips">' + keyChipsHtml() + '</div>';
     h += '<ul class="list" id="list">' + listHtml() + '</ul>';
     return h;
   }
@@ -979,6 +1032,9 @@
     h += '<div class="tags"><span class="tag"><b>Tono ' + esc(kn) + '</b></span>';
     h += '<button class="tag vzt" data-act="vista" title="Abrir este mismo canto en la otra versión">' + (VI ? 'Ver acordes' : 'Ver melodía') + ' ⇄</button>';
     if (VI) h += '<button class="tag vzt instt" data-act="inst" title="Cambiar de instrumento">' + esc(VINST[state.inst].n) + (s.wr && s.wr.length ? ' · lees en ' + esc(acc(viKey(s.wr[0], shift))) : '') + ' ⇄</button>';
+    // un canto que ya trae sus voces escritas (rojo / azul, como el medley) no usa el selector: se ve tal cual
+    var voxOn = VI && !s.cuerpo.some(function (b) { return b.k === 'line' && b.c && /\{[23]\}/.test(b.t); });
+    if (voxOn) h += '<span class="voxg" title="Elige qué voz tocas: las notas se cambian solas, en el tono del canto">' + [1, 2, 3].map(function (v) { return '<button class="tag vzt' + (state.vox === v ? ' on' : '') + '" data-vox="' + v + '">' + v + '.ª voz</button>'; }).join('') + (state.vox === 3 ? '<button class="tag vzt' + (state.vfix.all[s.id] ? ' on' : '') + '" data-vfall="' + s.id + '" title="Quinta disminuida o justa en las notas marcadas de este canto">Quinta ' + (state.vfix.all[s.id] ? 'justa' : 'según escala') + '</button>' : '') + '</span>';
     if (vz.h != null) h += '<button class="tag vzt' + (vz.h === shift ? ' on' : '') + '" data-vz="apply:h" title="Aplicar el tono de hombre">♂︎ ' + esc(vozKey(s, vz.h)) + '</button>';
     if (vz.m != null) h += '<button class="tag vzt' + (vz.m === shift ? ' on' : '') + '" data-vz="apply:m" title="Aplicar el tono de mujer">♀︎ ' + esc(vozKey(s, vz.m)) + '</button>';
     h += '<button class="tag vzt" data-act="voz" title="Tono de hombre y de mujer">Voz</button>';
@@ -991,19 +1047,22 @@
     if (s.encabezado && s.encabezado.length) h += '<div class="notes">' + s.encabezado.map(function (l) { return '<div>' + esc(tx(l, ctx)) + '</div>'; }).join('') + '</div>';
 
     var cur = ctx;
-    h += VI ? '<p class="ckhint mut">Notas para ' + esc(VINST[state.inst].n.toLowerCase()) + ' (' + esc(VINST[state.inst].t) + '). Con − y + subes o bajas el tono. Cada línea de notas va sobre la letra, en el lugar donde entra.</p>' : '<p class="ckhint mut">Toca un acorde para ver cómo tocarlo en el piano.</p>';
+    h += VI ? '<p class="ckhint mut">Notas para ' + esc(VINST[state.inst].n.toLowerCase()) + ' (' + esc(VINST[state.inst].t) + '). Con − y + subes o bajas el tono. Cada línea de notas va sobre la letra, en el lugar donde entra.' + (voxOn && state.vox > 1 ? ' <b>' + state.vox + '.ª voz:</b> cada nota es la ' + (state.vox === 2 ? 'tercera' : 'quinta') + ' de arriba dentro del tono del canto (revísala de oído).' + (state.vox === 3 ? ' Las notas con punteado tienen quinta disminuida: tócalas para cambiarlas a quinta justa (o usa «Quinta» para todas).' : '') : '') + '</p>' : '<p class="ckhint mut">Toca un acorde para ver cómo tocarlo en el piano.</p>';
     h += '<div class="songbody">';
+    var vk = { tonic: ctx.tonic, minor: ctx.minor, flats: ctx.flats }, bi = 0;   // vientos: tono (escrito) de la parte que se está leyendo, para armar la 2.ª y 3.ª voz
     s.cuerpo.forEach(function (b) {
+      bi++; vk.id = s.id + ':' + bi;
+      if (b.k === 'label' && b.wk) { var wp = parseKey(b.wk), wt = (wp.idx + shift + 120) % 12; vk = { tonic: wt, minor: wp.minor, flats: useFlats(wt, wp.minor) }; vk.id = s.id + ':' + bi; }
       if (b.k === 'label') h += '<div class="sec">' + esc(b.v) + '</div>';
       else if (b.k === 'blank') h += '<div class="gap"></div>';
       else if (b.k === 'sub') h += '<div class="sub-t">' + esc(b.v) + '</div>';
-      else if (b.k === 'note') h += '<div class="note-l">' + esc(tx(b.v, cur)) + '</div>';
+      else if (b.k === 'note') h += '<div class="note-l' + (b.br ? ' br' : '') + '">' + esc(tx(b.v, cur)) + '</div>';   // br = puente de armonía: se marca para que se vea dónde va
       else if (b.k === 'key') {
         var kk = parseKey(b.v);
         cur = mk((kk.idx + shift + 120) % 12, kk.minor, shift, state.notation);
         h += '<div class="kc">Tono <span class="kn">' + esc(keyName(cur.tonic, kk.minor, cur)) + '</span></div>';
         (b.notes || []).forEach(function (n) { h += '<div class="note-l">' + esc(tx(n, cur)) + '</div>'; });
-      } else if (b.k === 'line') h += b.c ? chordLine(b.t, cur) : '<div class="pl">' + esc(b.t) + '</div>';
+      } else if (b.k === 'line') h += b.c ? chordLine(b.t, cur, voxOn ? vk : null) :'<div class="pl">' + esc(b.t) + '</div>';
     });
     h += '</div></div>';
 
@@ -1026,38 +1085,50 @@
     return h;
   }
   // cada acorde se puede tocar: abre la ayuda de piano (el nombre real va en data-chord, aunque se vean números)
-  function chordEl(shown, raw, kx) {
-    var st = shown.split(/(\s+)/), rt = (raw || '').split(/(\s+)/);
+  function chordEl(shown, raw, kx, dm) {
+    var st = shown.split(/(\s+)/), rt = (raw || '').split(/(\s+)/), col = '';
     if (st.length !== rt.length) return esc(shown);
     return st.map(function (tk, i) {
       if (/^\s*$/.test(tk)) return esc(tk);
-      return isChordTok(rt[i]) ? '<span class="ck" data-chord="' + esc(rt[i]) + '" data-kx="' + kx + '" role="button" tabindex="0">' + esc(tk) + '</span>' : esc(tk);
+      // 3.ª voz: la nota con quinta disminuida se toca para cambiarla a quinta justa (y de regreso)
+      if (dm && dm[i]) return '<span class="ck dimn' + (isPerfectFix(dm[i]) ? ' fx' : '') + '" data-vf="' + esc(dm[i]) + '" role="button" tabindex="0" title="Quinta disminuida: toca para cambiarla a justa">' + esc(tk) + '</span>';
+      // vientos: {2} ... {/} = notas de la segunda voz (rojo), {3} ... {/} = tercera voz (azul); se subrayan con su color
+      var mk2 = /^\{([23\/])\}$/.exec(tk); if (mk2) { col = mk2[1] === '/' ? '' : mk2[1]; return ''; }
+      var cl = col ? ' v' + col : '';
+      return isChordTok(rt[i]) ? '<span class="ck' + cl + '" data-chord="' + esc(rt[i]) + '" data-kx="' + kx + '" role="button" tabindex="0">' + esc(tk) + '</span>' : (col ? '<span class="v' + col + '">' + esc(tk) + '</span>' : esc(tk));
     }).join('');
   }
-  function chordLine(t, ctx) {
+  function chordLine(t, ctx, vk) {
     var parts = t.split(/\[([^\]]*)\]/), i, hasText = parts[0].trim() !== '';
     for (i = 2; i < parts.length; i += 2) if (parts[i].trim() !== '') hasText = true;
     var segs = [], actxc = { shift: ctx.shift, mode: 'abc', tonic: ctx.tonic, minor: ctx.minor, flats: ctx.flats, major: ctx.major };
     var kx = ctx.tonic + ':' + (ctx.minor ? 1 : 0);
     if (parts[0] !== '') segs.push({ c: '', t: parts[0] });
-    for (i = 1; i < parts.length; i += 2) segs.push({ c: tx(parts[i], ctx), raw: unacc(tx(parts[i], actxc)), t: parts[i + 1] || '' });
+    var c0 = { shift: 0, mode: ctx.mode, tonic: ctx.tonic, minor: ctx.minor, flats: ctx.flats, major: ctx.major };
+    for (i = 1; i < parts.length; i += 2) {
+      var rw = unacc(tx(parts[i], actxc));
+      if (vk && state.vox > 1) {
+        var vt = voiceText(rw, vk.tonic, vk.minor, vk.flats, state.vox, function (n) { return vk.id + ':' + i + ':' + n; }, isPerfectFix);
+        segs.push({ c: tx(vt.t, c0), raw: vt.t, t: parts[i + 1] || '', dm: vt.dm });
+      } else segs.push({ c: tx(parts[i], ctx), raw: rw, t: parts[i + 1] || '' });
+    }
     // se agrupan por palabra para que un acorde a mitad de palabra no la parta al cambiar de renglon
     var groups = [], cur = [];
     segs.forEach(function (s) {
-      var c = s.c, raw = s.raw || '', txt = s.t, m;
+      var c = s.c, raw = s.raw || '', dm = s.dm, txt = s.t, m;
       for (;;) {
         m = /\s+/.exec(txt);
-        if (!m) { cur.push({ c: c, raw: raw, t: txt }); break; }
+        if (!m) { cur.push({ c: c, raw: raw, dm: dm, t: txt }); break; }
         var end = m.index + m[0].length;
-        cur.push({ c: c, raw: raw, t: txt.slice(0, end) }); groups.push(cur); cur = [];
-        txt = txt.slice(end); c = ''; raw = '';
+        cur.push({ c: c, raw: raw, dm: dm, t: txt.slice(0, end) }); groups.push(cur); cur = [];
+        txt = txt.slice(end); c = ''; raw = ''; dm = null;
         if (txt === '') break;
       }
     });
     if (cur.length) groups.push(cur);
     var out = groups.map(function (g) {
       return '<span class="wd">' + g.map(function (s) {
-        return '<span class="sg"><span class="c">' + (s.c === '' ? ' ' : chordEl(s.c, s.raw, kx)) + '</span><span class="w">' + (s.t === '' ? ' ' : esc(s.t)) + '</span></span>';
+        return '<span class="sg"><span class="c">' + (s.c === '' ? ' ' : chordEl(s.c, s.raw, kx, s.dm)) + '</span><span class="w">' + (s.t === '' ? ' ' : esc(s.t)) + '</span></span>';
       }).join('') + '</span>';
     }).join('');
     return '<div class="ln' + (hasText ? '' : ' chords') + '">' + out + '</div>';
@@ -2183,12 +2254,15 @@
     var q = $('#q'); if (q) q.addEventListener('input', function () { state.q = q.value; refreshList(); });
   }
   document.addEventListener('click', function (e) {
-    var el = e.target.closest ? e.target.closest('[data-go],[data-filter],[data-act],[data-mv],[data-rm],[data-rk],[data-rmode],[data-ck],[data-play],[data-ckapply],[data-ptab],[data-pr],[data-help],[data-add],[data-pk],[data-cintatab],[data-cs],[data-cp],[data-entk],[data-entm],[data-entd],[data-chord],[data-vstyle],[data-vplay],[data-seq],[data-pseq],[data-adj],[data-sw],[data-note],[data-vz],[data-vzs],[data-pjump],[data-mt],[data-mtb],[data-vl],[data-unstar],[data-inst]') : null;
+    var el = e.target.closest ? e.target.closest('[data-go],[data-filter],[data-kf],[data-act],[data-mv],[data-rm],[data-rk],[data-rmode],[data-ck],[data-play],[data-ckapply],[data-ptab],[data-pr],[data-help],[data-add],[data-pk],[data-cintatab],[data-cs],[data-cp],[data-entk],[data-entm],[data-entd],[data-chord],[data-vstyle],[data-vplay],[data-seq],[data-pseq],[data-adj],[data-sw],[data-note],[data-vz],[data-vzs],[data-pjump],[data-mt],[data-mtb],[data-vl],[data-unstar],[data-inst],[data-vox],[data-vf],[data-vfall]') : null;
     if (!el) return;
     var r = route(), a;
     if ((a = el.getAttribute('data-unstar'))) { var uid = Number(a); keepScroll(function () { state.list = state.list.filter(function (x) { return x !== uid; }); delete state.sec[uid]; delete state.semis[uid]; delete state.inotes[uid]; save(); }); toast('Quitado de la lista'); return; }
     if ((a = el.getAttribute('data-vl'))) { if (r.name !== 'c') state.origin = location.hash || '#/'; state.vlist = state.vcur || []; go('/c/' + a + '/v'); return; }
     if ((a = el.getAttribute('data-inst'))) { setInst(a); return; }
+    if ((a = el.getAttribute('data-vf'))) { state.vfix.n[a] = !isPerfectFix(a); LS.set('vfix', state.vfix); keepScroll(render); return; }
+    if ((a = el.getAttribute('data-vfall'))) { var nv = !state.vfix.all[a]; state.vfix.all[a] = nv; Object.keys(state.vfix.n).forEach(function (k) { if (k.split(':')[0] === a) delete state.vfix.n[k]; }); LS.set('vfix', state.vfix); keepScroll(render); return; }
+    if ((a = el.getAttribute('data-vox'))) { state.vox = +a; LS.set('vox', state.vox); keepScroll(render); return; }
     if ((a = el.getAttribute('data-chord'))) { if (VI) return; state.cs = { name: a, style: el.getAttribute('data-vs') || state.vstyle, kx: el.getAttribute('data-kx') || '' }; showChord(false); return; }
     if ((a = el.getAttribute('data-vstyle'))) { if (state.cs) { state.cs.style = a; state.vstyle = a; save(); showChord(true); } return; }
     if (el.hasAttribute('data-vplay')) {
@@ -2236,6 +2310,7 @@
       go('/' + a); return;
     }
     if ((a = el.getAttribute('data-filter'))) { state.filter = a; refreshList(); return; }
+    if (el.hasAttribute('data-kf')) { state.kf = el.getAttribute('data-kf'); refreshList(); return; }
     if ((a = el.getAttribute('data-mv'))) {
       var p = a.split(':'), mid = Number(p[0]), dir = parseInt(p[1], 10), sc = secOf(mid);
       var i = state.list.indexOf(mid), j = i + dir;

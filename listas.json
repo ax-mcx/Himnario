@@ -5,9 +5,17 @@
     {
       "fecha": "2026-12-13",
       "items": [
-        { "t": "Danza de amor", "tono": "Em", "sec": "A", "n": "Medley" },
-        { "t": "Cantos de liberación", "tono": "Bm", "sec": "A", "n": "Medley" },
-        { "t": "La mesa", "tono": "Am", "sec": "A", "n": "Medley" }
+        { "t": "Con óleo de alegría", "tono": "Am", "sec": "A", "n": "Aristides Méndez" },
+        { "t": "El Señor es mi Rey", "tono": "Am", "sec": "A", "n": "Grupo Inspiración" },
+        { "t": "Mi copa está rebosando", "tono": "Am", "sec": "A", "n": "Grupo Inspiración" },
+        { "t": "Mi corazón se regocija en el Señor", "tono": "Am", "sec": "A", "n": "Grupo Inspiración" },
+        { "t": "No puedo parar de alabarte", "tono": "Am", "sec": "A", "n": "Grupo Inspiración" },
+        { "t": "Por eso canta", "tono": "Am", "sec": "A", "n": "Salem" },
+        { "t": "Fiesta del Señor", "tono": "Am", "sec": "A", "n": "Ebenezer San Francisco" },
+        { "t": "Mirad cuan bueno", "tono": "Am", "sec": "A", "n": "Dominio público" },
+        { "t": "Vine a adorar a Dios", "tono": "C", "sec": "D", "n": "Dominio público" },
+        { "t": "Admirable", "tono": "C", "sec": "D", "n": "Julio Melgar" },
+        { "t": "Dios es Rey", "tono": "C", "sec": "D" }
       ],
       "privilegios": {}
     },
