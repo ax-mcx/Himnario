@@ -1,10 +1,10 @@
 // Cancionero · Vientos. Funciona sin internet. Vive en /vientos/ y comparte el sitio con el cancionero principal:
 // por eso solo toca sus propias copias (las que empiezan con "vientos-").
-var VERSION = 'vientos-v9';
+var VERSION = 'vientos-v11';
 var SHELL = ['./', 'index.html', '../app.css', '../app.js', 'manifest.webmanifest', '../icons/icon-180.png', '../icons/icon-192.png', '../icons/icon-512.png'];
 
 self.addEventListener('install', function (e) {
-  e.waitUntil(caches.open(VERSION).then(function (c) { return c.addAll(SHELL); }).then(function () { return self.skipWaiting(); }));
+  e.waitUntil(caches.open(VERSION).then(function (c) { return c.addAll(SHELL.map(function (u) { return new Request(u, { cache: 'reload' }); })); }).then(function () { return self.skipWaiting(); }));
 });
 self.addEventListener('activate', function (e) {
   e.waitUntil(caches.keys().then(function (keys) {
@@ -26,7 +26,7 @@ self.addEventListener('fetch', function (e) {
   }
   e.respondWith(
     caches.match(req, { ignoreSearch: true }).then(function (hit) {
-      var net = fetch(req).then(function (res) {
+      var net = fetch(req.mode === 'navigate' ? req : new Request(req, { cache: 'no-cache' })).then(function (res) {
         if (res && res.ok) { var copy = res.clone(); caches.open(VERSION).then(function (c) { c.put(req, copy); }); }
         return res;
       }).catch(function () { return hit || caches.match('index.html'); });
