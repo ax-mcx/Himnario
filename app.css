@@ -718,3 +718,29 @@ body.hascinta .song { padding-bottom: calc(var(--tools-h) + 190px); }
 .drl summary { cursor: pointer; color: var(--mut); font-size: 14px; padding: 8px 0; }
 .drl .pl { margin-left: 2px; }
 .instbar .chips { flex-wrap: wrap; overflow: visible; gap: 8px; margin-top: 10px; }
+
+/* batería en vivo: una parte a la vez (canto, parte y ritmo) */
+.drlive { min-height: 100vh; box-sizing: border-box; display: flex; flex-direction: column; max-width: 760px; margin: 0 auto; padding: calc(14px + env(safe-area-inset-top)) 22px 150px; text-align: center; }
+.drl-top { display: flex; justify-content: space-between; align-items: center; }
+.drl-top .pb-x { height: 44px; padding: 0 14px; border-radius: 12px; background: var(--btn); font-size: 14px; width: auto; }
+.drl-pos { color: var(--mut); font-size: 12px; letter-spacing: .14em; text-transform: uppercase; }
+.drl-song { font-size: 22px; line-height: 1.2; margin: 22px 0 14px; }
+.drl-song small { font-size: 14px; color: var(--mut); font-family: Arial, sans-serif; }
+.drl-bar { height: 3px; background: var(--line); border-radius: 2px; overflow: hidden; }
+.drl-bar i { display: block; height: 100%; background: var(--fg); }
+.drl-cnt { margin-top: 8px; font-size: 12px; color: var(--mut); letter-spacing: .2em; text-transform: uppercase; }
+.drl-sub { margin-top: 34px; font-size: 16px; color: var(--mut); }
+.drl-part { font-size: 38px; line-height: 1.1; margin-top: 8px; }
+.drl-sub + .drl-part { margin-top: 6px; }
+.drlive .drl-cnt + .drl-part { margin-top: 38px; }
+.drl-r { font-family: Georgia, serif; font-weight: 700; font-size: clamp(52px, 17vw, 110px); line-height: 1.05; margin-top: 26px; word-break: break-word; }
+.drl-r.none { font-size: 24px; font-weight: 400; color: var(--mut); }
+.drl-n { margin: 26px auto 0; max-width: 28em; padding: 14px 16px; border: 1px solid var(--line); border-radius: 8px; font-size: 18px; line-height: 1.4; text-align: left; }
+.drl-next { margin-top: auto; padding-top: 30px; font-size: 16px; color: var(--mut); }
+.drl-next small { display: block; font-size: 11px; letter-spacing: .2em; text-transform: uppercase; margin-bottom: 4px; }
+.drl-nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 9; display: flex; gap: 10px; padding: 10px 14px calc(14px + env(safe-area-inset-bottom)); background: var(--bg); border-top: .75px solid var(--line); }
+.dlb { height: 72px; border-radius: 14px; font-size: 20px; font-weight: 700; }
+.dlb.prev { flex: 0 0 26%; background: var(--btn); color: var(--fg); font-weight: 400; font-size: 24px; }
+.dlb.nx { flex: 1; background: var(--fg); color: var(--bg); }
+.dlb:disabled { opacity: .3; }
+body.pres .drlive { padding-top: calc(14px + env(safe-area-inset-top)); }

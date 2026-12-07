@@ -1153,12 +1153,44 @@
     else if (a === 'del') { if ((x.r || (x.n && x.n.trim())) && !confirm('¿Quitar esta parte?')) return; d.steps.splice(i, 1); }
     drumSave(); keepScroll(render);
   }
+  // en vivo (batería): una sola parte a la vez con el canto, la parte y el ritmo; al terminar el canto pasa al siguiente de la lista
+  function drumLiveMove(d) {
+    var s = state.byId[Number(route().id)]; if (!s || !state.pres) return;
+    var rec = drumRec(s.id), n = (rec ? rec.steps : drumParts(s)).length, pi = state.pres.pi || 0, all = liveIds(), si = all.indexOf(s.id);
+    if (d > 0 && pi < n - 1) state.pres.pi = pi + 1;
+    else if (d < 0 && pi > 0) state.pres.pi = pi - 1;
+    else {
+      if (d < 0) { if (si <= 0) { toast('Inicio de la lista'); return; } state.pres.last = true; } else state.pres.last = false;
+      presMove(d); return;
+    }
+    render(); window.scrollTo(0, 0);
+  }
+  function viewDrumLive(s) {
+    var d = drumRec(s.id) || { steps: drumParts(s), nota: '', bpm: '' }, st = d.steps, n = st.length;
+    if (state.pres.pid !== s.id) { state.pres.pid = s.id; state.pres.pi = state.pres.last ? n - 1 : 0; state.pres.last = false; }
+    var pi = Math.max(0, Math.min(n - 1, state.pres.pi || 0)); state.pres.pi = pi;
+    var all = liveIds(), si = all.indexOf(s.id), nS = si >= 0 ? state.byId[all[si + 1]] : null, x = st[pi] || { p: '', r: '', n: '' };
+    var pp = (x.p || 'Parte').split(' · '), part = pp.pop(), sub = pp.join(' · ');
+    function short(p) { var a = (p || 'Parte').split(' · '); return a.length > 1 && a.slice(0, -1).join(' · ') === sub ? a[a.length - 1] : (p || 'Parte'); }
+    var nx = st[pi + 1], nxt = nx ? short(nx.p) + (nx.r ? ' · ' + nx.r : '') : (nS ? 'Siguiente canto: ' + nS.titulo : 'Fin de la lista');
+    var h = '<div class="drlive"><div class="drl-top"><button class="pb-x" data-act="salir-escenario" aria-label="Salir del modo en vivo">✕︎ Salir</button><span class="drl-pos">' + (si >= 0 ? 'Canto ' + (si + 1) + ' de ' + all.length : 'En vivo') + '</span></div>';
+    h += '<div class="drl-song serif">' + esc(s.titulo) + (d.bpm ? ' <small>· ' + esc(d.bpm) + ' BPM</small>' : '') + '</div>';
+    h += '<div class="drl-bar"><i style="width:' + Math.round((pi + 1) * 100 / Math.max(1, n)) + '%"></i></div><div class="drl-cnt">Parte ' + (pi + 1) + ' de ' + n + '</div>';
+    h += (sub ? '<div class="drl-sub">' + esc(sub) + '</div>' : '') + '<div class="drl-part serif">' + esc(part) + '</div>';
+    h += '<div class="drl-r' + (x.r ? '' : ' none') + '">' + esc(x.r || 'Sin ritmo marcado') + '</div>';
+    if (x.n && x.n.trim()) h += '<div class="drl-n">' + esc(x.n.trim()).replace(/\n/g, '<br>') + '</div>';
+    h += '<div class="drl-next"><small>Sigue</small>' + esc(nxt) + '</div></div>';
+    h += '<div class="drl-nav"><button class="dlb prev" data-act="dl-prev" aria-label="Parte anterior"' + (pi === 0 && si <= 0 ? ' disabled' : '') + '>◀︎</button><button class="dlb nx" data-act="dl-next"' + (pi >= n - 1 && !nS ? ' disabled' : '') + '>' + (pi >= n - 1 ? (nS ? 'Siguiente canto' : 'Fin') : 'Siguiente parte') + ' ▶︎</button></div>';
+    return h;
+  }
   function viewDrum(s) {
+    if (state.pres) return viewDrumLive(s);
     var rr = route(), org = state.origin || '', bk = /^#\/c\//.test(org) ? '' : org, bkLbl = bk === '#/lista' || (!bk && rr.lst) ? 'Lista del domingo' : /^#\/(g|h|x)\//.test(bk) || (!bk && rr.vl) ? 'Lista' : 'Cancionero';
     var d = drumRec(s.id) || { steps: drumParts(s), nota: '', bpm: '' }, all = DRUM_R.concat(state.drumx);
     var h = '<div class="bar"><div class="wrap"><button class="back" data-act="volver">← ' + bkLbl + '</button><span class="barr"><button class="bartxt" data-act="ajustes-canto" title="Tamaño y tema">Aa</button></span></div></div>';
     h += '<div class="wrap song drum"><div class="eyebrow">Batería</div><h1>' + esc(s.titulo) + '</h1>';
     h += '<div class="tags"><span class="tag"><b>Tono ' + esc(keyTxt(kStart(s, shiftOf(s.id)))) + '</b></span><button class="tag vzt instt" data-act="instrumento" title="Cambiar de instrumento">Batería ⇄</button>' + (s.autor ? '<span class="tag hide mut">' + esc(s.autor) + '</span>' : '') + '</div>';
+    h += '<div class="lbtns"><button class="btn" data-act="escenario">▶︎ En vivo: parte por parte</button></div>';
     h += '<p class="ckhint mut">Arma el canto por partes: elige el ritmo de cada una y anota cortes y acentos. Todo se guarda solo, en este dispositivo. <b id="drsaved">' + (drumRec(s.id) ? 'Guardado ✓' : '') + '</b></p>';
     h += '<label class="drbpm"><span>Tempo</span><input type="number" inputmode="numeric" min="30" max="260" data-drb="1" value="' + esc(d.bpm || '') + '" placeholder="' + esc(state.bpm[s.id] || '—') + '" autocomplete="off"><span>BPM</span></label>';
     h += '<datalist id="drparts">' + DRUM_P.map(function (p) { return '<option value="' + p + '">'; }).join('') + '</datalist>';
@@ -2094,6 +2126,7 @@
   }
   // pedal o tecla "siguiente": primero baja la página; al llegar al final pasa al siguiente canto
   function presKey(dir) {
+    if (!VI && G0 === 'bateria') { drumLiveMove(dir); return; }
     var el = document.scrollingElement || document.documentElement, vh = window.innerHeight, max = el.scrollHeight - vh;
     if (dir > 0 && el.scrollTop < max - 8) { window.scrollBy({ top: vh * 0.8, behavior: 'smooth' }); return; }
     if (dir < 0 && el.scrollTop > 8) { window.scrollBy({ top: -vh * 0.8, behavior: 'smooth' }); return; }
@@ -2376,6 +2409,8 @@
       keepScroll(function () { vids.forEach(function (i) { var v = state.voz[i]; if (v && v[vk] != null) { setShift(i, v[vk]); cnt++; } }); save(); });
       toast(cnt ? 'Tono de ' + (vk === 'h' ? 'hombre' : 'mujer') + ' aplicado a ' + cnt + ' de ' + vids.length + ' cantos' : 'Ningún canto de la lista tiene guardado tono de ' + (vk === 'h' ? 'hombre' : 'mujer') + ' todavía');
     }
+    else if (a === 'dl-next') drumLiveMove(1);
+    else if (a === 'dl-prev') drumLiveMove(-1);
     else if (a === 'dr-respaldo') sheetDrumBackup();
     else if (a === 'dr-lista') copyText(drumListText(), 'Estructuras copiadas');
     else if (a === 'agregar') { state.filter = 'todos'; go('/'); }
