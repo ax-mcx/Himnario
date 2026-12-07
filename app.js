@@ -11,7 +11,8 @@
   // instrumento que eligió la persona (compartido por las dos versiones): piano, guitarra y bajo abren los acordes; los vientos abren las notas en su tono
   var INSTR = {
     piano: { n: 'Piano o teclado', d: 'Acordes y cómo tocarlos', g: 'a' }, guitarra: { n: 'Guitarra', d: 'Letra con acordes', g: 'a' }, bajo: { n: 'Bajo', d: 'Letra con acordes', g: 'a' },
-    alto: { n: 'Sax alto', d: 'Notas en Mi♭', g: 'v' }, tenor: { n: 'Sax tenor', d: 'Notas en Si♭', g: 'v' }, soprano: { n: 'Sax soprano', d: 'Notas en Si♭', g: 'v' }, trompeta: { n: 'Trompeta', d: 'Notas en Si♭', g: 'v' }, flauta: { n: 'Flauta', d: 'Notas en Do', g: 'v' }
+    alto: { n: 'Sax alto', d: 'Notas en Mi♭', g: 'v' }, tenor: { n: 'Sax tenor', d: 'Notas en Si♭', g: 'v' }, soprano: { n: 'Sax soprano', d: 'Notas en Si♭', g: 'v' }, trompeta: { n: 'Trompeta', d: 'Notas en Si♭', g: 'v' }, flauta: { n: 'Flauta', d: 'Notas en Do', g: 'v' },
+    bateria: { n: 'Batería', d: 'Arma el ritmo de cada parte', g: 'a' }
   };
   var G0 = '', NOREDIR = false;
   try { G0 = localStorage.getItem('c_instr') || ''; NOREDIR = sessionStorage.getItem('c_noredir') === '1'; } catch (e) {}
@@ -905,7 +906,7 @@
     }).join('');
   }
   // cambio rápido de instrumento, de un toque: acordes (piano, guitarra, bajo) y vientos juntos; si es de la otra versión, la abre
-  var INSTR_SHORT = { piano: 'Teclado', guitarra: 'Guitarra', bajo: 'Bajo', alto: 'Sax alto', tenor: 'Sax tenor', soprano: 'Sax soprano', trompeta: 'Trompeta', flauta: 'Flauta' };
+  var INSTR_SHORT = { piano: 'Teclado', guitarra: 'Guitarra', bajo: 'Bajo', alto: 'Sax alto', tenor: 'Sax tenor', soprano: 'Sax soprano', trompeta: 'Trompeta', flauta: 'Flauta', bateria: 'Batería' };
   function instQuick() {
     var cur = VI ? state.inst : G0;
     return '<div class="instbar"><span class="lbl">Tu instrumento</span><div class="chips">' + Object.keys(INSTR_SHORT).map(function (k) {
@@ -933,6 +934,7 @@
     el.innerHTML = '<div class="pickin"><div class="eyebrow">Área de alabanza</div><h1>¿Qué <i>tocas</i>?</h1><p class="sub">Elige tu instrumento y el cancionero se abre listo para ti. Lo puedes cambiar cuando quieras desde el menú.</p>' +
       '<div class="lbl">Acordes</div><div class="pkg">' + ['piano', 'guitarra', 'bajo'].map(btn).join('') + '</div>' +
       '<div class="lbl">Vientos · las notas en tu tono</div><div class="pkg">' + VINST_ORDER.map(btn).join('') + '</div>' +
+      '<div class="lbl">Ritmo</div><div class="pkg">' + btn('bateria') + '</div>' +
       '<p class="mut" style="font-size:13px;margin:14px 0 0">Las melodías de vientos vienen del compendio de saxofón alto y se pasan a tu instrumento.</p>' +
       (first ? '' : '<button class="btn ghost" data-pickclose style="width:100%;margin-top:16px">Cancelar</button>') + '</div>';
     document.body.appendChild(el);
@@ -1029,8 +1031,163 @@
     if (i < 0 || t < 0 || t >= all.length) return;
     goReplace('/c/' + all[t] + (r.vl ? '/v' : '/l'));
   }
+  /* --- batería: la baterista arma cada canto por partes (ritmo + notas de cortes y acentos); se guarda sola en este dispositivo --- */
+  state.drum = LS.get('drum', {});        // id del canto -> { steps: [{ p: parte, r: ritmo, n: notas }], nota: notas generales, bpm }
+  state.drumx = LS.get('drumx', []);      // ritmos que la baterista agregó a mano
+  var DRUM_R = ['Rock', 'Polka', 'Disco', 'Contratiempo', 'Marcha', 'Toms', 'Bombo', 'Hi-hat', 'Platillos', 'Sin batería'];
+  var DRUM_P = ['Intro', 'Estrofa', 'Pre-coro', 'Coro', 'Puente', 'Interludio', 'Solo', 'Instrumental', 'Final'];
+  // partes del canto, en el orden de la letra; en el medley cada parte lleva el nombre de su canto y trae las notas de cortes y acentos que ya tiene
+  // el medley ya viene armado con el orden y los ritmos que se vieron en el ensayo (la baterista lo puede cambiar)
+  var DRUM_MEDLEY = (function () {
+    var out = [];
+    function add(song, rows) { rows.forEach(function (x) { out.push({ p: song + ' · ' + x[0], r: x[1], n: x[2] || '' }); }); }
+    add('Danza de amor', [
+      ['Intro', 'Polka', 'Polka lento. Sube y termina en acentos.'], ['Intro (vientos)', 'Toms', 'Toms en 1 vuelta de vientos. Polka sin pausa en 2 vueltas de vientos.'],
+      ['Verso', 'Bombo', '1.ª vuelta: bombo y hi-hat. 2.ª parte: toms y acentos.'], ['Coro', 'Polka'], ['Vientos', 'Toms', 'Pausado con toms. 2 vueltas: silencio y polka.'],
+      ['Pre-coro', 'Toms', 'Toms, cortes y acentos.'], ['Coro', 'Polka'], ['Vientos', 'Toms', 'Pausados y toms. Después, silencio y polka.'],
+      ['Coro', 'Toms', 'Toms, cortes y sube.'], ['Coro', 'Polka'], ['Instrumental', 'Toms', 'Acentos. Vientos con toms. Vientos: pausa y polka.'], ['Final y cambio', '', 'Remates.']]);
+    add('Cantos de liberación', [
+      ['Intro', 'Bombo', 'Vientos: acentos y polka.'], ['Verso', 'Bombo', 'Por definir: ¿silencio y después bombo?'], ['Coro', 'Polka'], ['Instrumental', '', 'Con acentos.'],
+      ['Verso contra', 'Contratiempo'], ['Coro', 'Polka', 'Sube a instrumental con acentos.'], ['Vientos', 'Bombo', 'Bombo y toms.'], ['Final', 'Polka', '2 vueltas en polka con todos. 3.ª vuelta: vientos con toms rápidos.']]);
+    add('La mesa', [
+      ['Intro', '', 'Cortes y acentos. En 2: acentos y bombo. Acentos y silencio.'], ['Vientos', 'Disco'], ['Verso', 'Disco'], ['Pre-coro (se levanta…)', 'Bombo', 'Acentos con trompeta y contra.'],
+      ['Coro', 'Disco'], ['Verso (reconocerán)', 'Disco'], ['Pre-coro', 'Bombo', 'Bombo y acentos.'], ['Vientos', 'Contratiempo', 'Entra ritmo contra.'], ['Coro', 'Polka'],
+      ['Instrumental', 'Polka', 'Todos polka.'], ['Coro', 'Polka'], ['Instrumental', 'Polka', 'Silencio en vientos 1 vuelta. 2.ª vuelta: vientos con acentos y polka.'], ['Final', '', 'Acentos.']]);
+    return out;
+  })();
+  // partes del canto, en el orden de la letra (en un medley, cada parte lleva el nombre de su canto)
+  function drumParts(s) {
+    if (/^Medley CCINT/i.test(s.titulo)) return DRUM_MEDLEY.map(function (x) { return { p: x.p, r: x.r, n: x.n }; });
+    var out = [], title = '';
+    (s.cuerpo || []).forEach(function (b) {
+      var v = (b.v || '').trim(), m = b.k === 'label' || b.k === 'sub' ? /^\d+\s*·\s*(.+)$/.exec(v) : null;
+      if (b.k === 'sub' || m) { title = m ? m[1] : v; return; }
+      if (b.k === 'label' && v) out.push({ p: (title ? title + ' · ' : '') + v, r: '', n: '' });
+    });
+    return out.length ? out.slice(0, 30) : [{ p: 'Estrofa', r: '', n: '' }, { p: 'Coro', r: '', n: '' }];
+  }
+  function drumRec(id, create) {
+    var k = String(id), d = state.drum[k];
+    if (!d && create && state.byId[id]) d = state.drum[k] = { steps: drumParts(state.byId[id]), nota: '', bpm: '' };
+    return d || null;
+  }
+  function drumSave() { LS.set('drum', state.drum); var el = $('#drsaved'); if (el) el.textContent = 'Guardado ✓'; }
+  function drumDone(id) { var d = drumRec(id); return d ? d.steps.filter(function (x) { return x.r; }).length : 0; }
+  function drumTag(id) {
+    if (VI || G0 !== 'bateria') return '';
+    var d = drumRec(id), n = drumDone(id);
+    return '<span class="drs' + (n ? ' ok' : '') + '">' + (n ? '● Ritmo en ' + n + ' de ' + d.steps.length + ' partes' : 'Sin armar') + '</span>';
+  }
+  function drumSongText(s) {
+    var d = drumRec(s.id), lines = [s.titulo + (d && d.bpm ? ' · ' + d.bpm + ' BPM' : '')];
+    if (!d) { lines.push('(sin armar)'); return lines.join('\n'); }
+    d.steps.forEach(function (x, i) { lines.push((i + 1) + '. ' + (x.p || 'Parte') + (x.r ? ' — ' + x.r : '') + (x.n && x.n.trim() ? ' (' + x.n.trim().replace(/\s*\n\s*/g, ' / ') + ')' : '')); });
+    if (d.nota && d.nota.trim()) lines.push('Notas: ' + d.nota.trim().replace(/\s*\n\s*/g, ' / '));
+    return lines.join('\n');
+  }
+  function drumListText() {
+    var r = route(), ids = r.name === 'lista' ? orderedList() : (state.vcur || []).map(function (x) { return x.id; });
+    ids = ids.filter(function (i) { return state.byId[i]; });
+    return ['Batería · ' + (r.name === 'lista' ? dateLabel(curDate()) : 'lista')].concat(ids.map(function (i) { return '\n' + drumSongText(state.byId[i]); })).join('\n');
+  }
+  function copyText(t, msg) {
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(function () { toast(msg); }, function () { prompt('Copia el texto:', t); });
+    else prompt('Copia el texto:', t);
+  }
+  // respaldo para pasar lo armado a otro teléfono: un texto que se manda por WhatsApp y se pega allá
+  function drumBackup() { return 'BATERIA1:' + b64(JSON.stringify({ d: state.drum, x: state.drumx })); }
+  function sheetDrumBackup() {
+    var n = Object.keys(state.drum).length;
+    var b = sheet('<h2>Respaldo de la <i>batería</i></h2><p class="mut" style="font-size:14px;margin:0 0 12px">Lo que armas se guarda solo en este teléfono. Para tenerlo en otro (o por si borras los datos), copia el respaldo, mándalo por WhatsApp y pégalo allá.</p>' +
+      '<button class="btn" style="width:100%" data-dbk="copy"' + (n ? '' : ' disabled') + '>' + (n ? 'Copiar el respaldo (' + n + (n === 1 ? ' canto' : ' cantos') + ')' : 'Todavía no hay nada armado') + '</button>' +
+      '<div class="lbl" style="margin-top:20px">Restaurar un respaldo</div><textarea id="dbtxt" class="ta" rows="4" placeholder="Pega aquí el respaldo (empieza con BATERIA1:)"></textarea>' +
+      '<button class="btn ghost" style="width:100%;margin-top:10px" data-dbk="paste">Restaurar</button><button class="btn ghost close" data-close>Cerrar</button>');
+    b.addEventListener('click', function (e) {
+      var t = e.target; if (!t.getAttribute) return;
+      if (t.hasAttribute('data-close')) { b.remove(); return; }
+      var a = t.getAttribute('data-dbk');
+      if (a === 'copy') {
+        var txt = drumBackup();
+        if (navigator.share) navigator.share({ text: txt }).catch(function () {});
+        else copyText(txt, 'Respaldo copiado');
+      } else if (a === 'paste') {
+        var raw = ($('#dbtxt', b).value || '').trim(), m = /BATERIA1:([A-Za-z0-9_-]+)/.exec(raw), o = null;
+        try { o = m ? JSON.parse(unb64(m[1])) : null; } catch (er) {}
+        if (!o || !o.d || typeof o.d !== 'object') { toast('No reconozco ese respaldo. Pégalo completo.'); return; }
+        var ids = Object.keys(o.d).filter(function (k) { return o.d[k] && Array.isArray(o.d[k].steps); });
+        if (!ids.length) { toast('Ese respaldo no trae cantos'); return; }
+        if (!confirm('Se van a restaurar ' + ids.length + (ids.length === 1 ? ' canto' : ' cantos') + '. Si ya tenías algo armado en esos cantos, se reemplaza. ¿Continuar?')) return;
+        ids.forEach(function (k) { state.drum[k] = o.d[k]; });
+        (o.x || []).forEach(function (r) { if (typeof r === 'string' && DRUM_R.concat(state.drumx).indexOf(r) < 0) state.drumx.push(r); });
+        LS.set('drumx', state.drumx); drumSave(); b.remove(); keepScroll(render); toast('Respaldo restaurado');
+      }
+    });
+  }
+  function drumAct(a, i, v, id) {
+    var s = state.byId[id]; if (!s) return;
+    if (a === 'copy') { copyText(drumSongText(s), 'Estructura copiada'); return; }
+    if (a === 'reset') {
+      if (!drumRec(id)) { toast('Este canto todavía no tiene nada armado'); return; }
+      if (!confirm('¿Borrar lo que armaste en este canto y empezar de nuevo desde la letra?')) return;
+      delete state.drum[String(id)]; drumSave(); keepScroll(render); return;
+    }
+    var force = false;
+    if (a === 'rx') {
+      var nm = (prompt('Nombre del ritmo:', '') || '').replace(/[<>"]/g, '').trim();
+      if (!nm) return;
+      if (DRUM_R.concat(state.drumx).indexOf(nm) < 0) { state.drumx.push(nm); LS.set('drumx', state.drumx); }
+      a = 'r'; v = nm; force = true;
+    }
+    var d = drumRec(id, true), x = d.steps[i];
+    if (a === 'add') d.steps.push({ p: '', r: '', n: '' });
+    else if (!x) return;
+    else if (a === 'r') {
+      var off = x.r === v && !force; x.r = off ? '' : v;
+      // las demás partes con el mismo nombre y sin ritmo toman el mismo (por ejemplo, el coro que se repite)
+      if (!off) d.steps.forEach(function (y, j) { if (j !== i && !y.r && y.p && x.p && y.p.trim().toLowerCase() === x.p.trim().toLowerCase()) y.r = v; });
+    }
+    else if (a === 'up' && i > 0) { d.steps[i] = d.steps[i - 1]; d.steps[i - 1] = x; }
+    else if (a === 'down' && i < d.steps.length - 1) { d.steps[i] = d.steps[i + 1]; d.steps[i + 1] = x; }
+    else if (a === 'dup') d.steps.splice(i + 1, 0, { p: x.p, r: x.r, n: x.n });
+    else if (a === 'del') { if ((x.r || (x.n && x.n.trim())) && !confirm('¿Quitar esta parte?')) return; d.steps.splice(i, 1); }
+    drumSave(); keepScroll(render);
+  }
+  function viewDrum(s) {
+    var rr = route(), org = state.origin || '', bk = /^#\/c\//.test(org) ? '' : org, bkLbl = bk === '#/lista' || (!bk && rr.lst) ? 'Lista del domingo' : /^#\/(g|h|x)\//.test(bk) || (!bk && rr.vl) ? 'Lista' : 'Cancionero';
+    var d = drumRec(s.id) || { steps: drumParts(s), nota: '', bpm: '' }, all = DRUM_R.concat(state.drumx);
+    var h = '<div class="bar"><div class="wrap"><button class="back" data-act="volver">← ' + bkLbl + '</button><span class="barr"><button class="bartxt" data-act="ajustes-canto" title="Tamaño y tema">Aa</button></span></div></div>';
+    h += '<div class="wrap song drum"><div class="eyebrow">Batería</div><h1>' + esc(s.titulo) + '</h1>';
+    h += '<div class="tags"><span class="tag"><b>Tono ' + esc(keyTxt(kStart(s, shiftOf(s.id)))) + '</b></span><button class="tag vzt instt" data-act="instrumento" title="Cambiar de instrumento">Batería ⇄</button>' + (s.autor ? '<span class="tag hide mut">' + esc(s.autor) + '</span>' : '') + '</div>';
+    h += '<p class="ckhint mut">Arma el canto por partes: elige el ritmo de cada una y anota cortes y acentos. Todo se guarda solo, en este dispositivo. <b id="drsaved">' + (drumRec(s.id) ? 'Guardado ✓' : '') + '</b></p>';
+    h += '<label class="drbpm"><span>Tempo</span><input type="number" inputmode="numeric" min="30" max="260" data-drb="1" value="' + esc(d.bpm || '') + '" placeholder="' + esc(state.bpm[s.id] || '—') + '" autocomplete="off"><span>BPM</span></label>';
+    h += '<datalist id="drparts">' + DRUM_P.map(function (p) { return '<option value="' + p + '">'; }).join('') + '</datalist>';
+    d.steps.forEach(function (x, i) {
+      var rs = x.r && all.indexOf(x.r) < 0 ? all.concat([x.r]) : all;
+      h += '<div class="drstep"><div class="drh"><span class="drn">' + (i + 1) + '</span><input class="drp" list="drparts" data-drp="' + i + '" value="' + esc(x.p) + '" placeholder="Parte (Estrofa, Coro…)" autocomplete="off" autocapitalize="sentences" aria-label="Nombre de la parte">' +
+        '<span class="mini"><button data-dr="up" data-i="' + i + '" aria-label="Subir"' + (i ? '' : ' disabled') + '>↑︎</button><button data-dr="down" data-i="' + i + '" aria-label="Bajar"' + (i < d.steps.length - 1 ? '' : ' disabled') + '>↓︎</button><button data-dr="dup" data-i="' + i + '" aria-label="Repetir esta parte" title="Repetir esta parte">⧉︎</button><button data-dr="del" data-i="' + i + '" aria-label="Quitar">✕︎</button></span></div>';
+      h += '<div class="drch">' + rs.map(function (r) { return '<button class="chip' + (x.r === r ? ' on' : '') + '" data-dr="r" data-i="' + i + '" data-v="' + esc(r) + '">' + esc(r) + '</button>'; }).join('') + '<button class="chip" data-dr="rx" data-i="' + i + '">+ Otro</button></div>';
+      h += '<textarea class="drnote" rows="2" data-drn="' + i + '" placeholder="Cortes, acentos, observaciones…">' + esc(x.n || '') + '</textarea></div>';
+    });
+    if (!d.steps.length) h += '<p class="empty small">Sin partes. Toca «Agregar parte».</p>';
+    h += '<div class="lbtns"><button class="btn ghost" data-dr="add">+ Agregar parte</button></div>';
+    h += '<div class="lbl" style="margin-top:22px">Notas del canto</div><textarea class="drnote" rows="3" data-drs="1" placeholder="Observaciones generales: entrada, final, cuántas vueltas…">' + esc(d.nota || '') + '</textarea>';
+    h += '<div class="lbtns"><button class="btn" data-dr="copy">Copiar estructura</button><button class="btn danger" data-dr="reset">Empezar de nuevo</button></div><div class="lbtns"><button class="btn ghost" data-act="dr-respaldo">Respaldo · pasar a otro teléfono</button></div>';
+    h += '<details class="drl"><summary>Ver la letra</summary>' + s.cuerpo.map(function (b) {
+      if (b.k === 'label') return '<div class="sec">' + esc(b.v) + '</div>';
+      if (b.k === 'sub') return '<div class="sub-t">' + esc(b.v) + '</div>';
+      if (b.k === 'note') return '<div class="note-l' + (b.br ? ' br' : '') + '">' + esc(b.v) + '</div>';
+      if (b.k === 'line') return '<div class="pl">' + esc(b.c ? b.t.replace(/\[[^\]]*\]/g, '') : b.t) + '</div>';
+      return b.k === 'blank' ? '<div class="gap"></div>' : '';
+    }).join('') + '</details>';
+    h += '</div>';
+    var nav = navRowHtml(s, false);
+    if (nav) h += '<div class="tools nav"><div class="wrap"><div class="trow nav">' + nav + '</div></div></div>';
+    return h;
+  }
+
   /* --- canto --- */
   function viewSong(s) {
+    if (!VI && G0 === 'bateria') return viewDrum(s);
     var shift = shiftOf(s.id), rr = route(), hym = !rr.lst;
     var ctx = ctxFor(s, shift, state.notation);
     var base = parseKey(s.tonos && s.tonos[0]);
@@ -1645,7 +1802,7 @@
   function itemRow(id, n, first, last) {
     var s = state.byId[id], sh = shiftOf(id), sec = secOf(id);
     var nt = noteOf(id), vz = state.voz[id] || {};
-    return '<div class="item"><span class="num">' + n + '</span><span class="t"><button data-go="c/' + id + '/l"><span class="name serif" style="font-size:19px">' + esc(s.titulo) + '</span><br><span class="mut" style="font-size:12px">' + esc(toneLine(s, sh)) + '</span></button>' + (nt ? '<span class="inote">' + esc(nt) + '</span>' : '') + '</span>' +
+    return '<div class="item"><span class="num">' + n + '</span><span class="t"><button data-go="c/' + id + '/l"><span class="name serif" style="font-size:19px">' + esc(s.titulo) + '</span><br><span class="mut" style="font-size:12px">' + esc(toneLine(s, sh)) + '</span></button>' + drumTag(id) + (nt ? '<span class="inote">' + esc(nt) + '</span>' : '') + '</span>' +
       '<span class="mini"><button data-mv="' + id + ':-1" aria-label="Subir en la lista"' + (first ? ' disabled' : '') + '>↑︎</button><button data-mv="' + id + ':1" aria-label="Bajar en la lista"' + (last ? ' disabled' : '') + '>↓︎</button><button data-note="' + id + '" aria-label="Nota del canto" title="Nota del canto (por ejemplo: solo coro)">nota</button><button data-sw="' + id + '" aria-label="Pasar a ' + secName(nextSec(sec)) + '" title="Pasar a ' + secName(nextSec(sec)) + '">⇅︎</button><button data-rm="' + id + '" aria-label="Quitar">✕︎</button></span></div>';
   }
   function viewList() {
@@ -1671,7 +1828,8 @@
     h += '<div class="lsec"><div class="lsh"><h2>Privilegios</h2><span class="mut">quién toca qué</span></div><div class="roles">' + ROLES.map(function (r) {
       return '<label class="role"><span>' + r[1] + '</span><input type="text" data-role="' + r[0] + '" value="' + esc(state.roles[r[0]] || '') + '" autocomplete="off" autocapitalize="words"></label>';
     }).join('') + '</div></div>';
-    if (ids.length) h += '<div class="lbtns"><button class="btn" data-act="presentar">Presentar la lista</button></div>';
+    if (ids.length && !VI && G0 === 'bateria') h += '<div class="lbtns"><button class="btn" data-go="c/' + all[0] + '/l">Armar la batería, canto por canto</button><button class="btn ghost" data-act="dr-lista">Copiar las estructuras</button><button class="btn ghost" data-act="dr-respaldo">Respaldo</button></div>';
+    if (ids.length) h += '<div class="lbtns"><button class="btn' + (!VI && G0 === 'bateria' ? ' ghost' : '') + '" data-act="presentar">Presentar la lista</button></div>';
     h += '<div class="lbtns"><button class="btn ' + (ids.length ? 'ghost' : '') + '" data-act="armar">Armar lista</button><button class="btn ghost" data-act="pegar">Pegar una lista</button></div>';
     if (ids.length > 1) h += '<div class="lbtns"><button class="btn ghost" data-act="auto-ajuste">Ajustar tonos para que fluyan</button><button class="btn ghost" data-act="orig-tonos">Tonos originales</button></div>';
     if (ids.length) h += '<div class="lbtns"><button class="btn ghost" data-act="voz-h">Aplicar tonos de hombre</button><button class="btn ghost" data-act="voz-m">Aplicar tonos de mujer</button></div>';
@@ -1759,7 +1917,7 @@
       part.forEach(function (x) {
         var s = state.byId[x.id]; n++;
         var sub = s ? toneLine(s, x.sh) : (x.tono ? 'Tono ' + acc(x.tono) + ' · ' : '') + 'no está en el cancionero';
-        h += '<div class="item"><span class="num">' + n + '</span><span class="t">' + (s ? '<button data-vl="' + x.id + '">' : '<span class="nolink">') + '<span class="name serif" style="font-size:19px">' + esc(s ? s.titulo : x.t) + '</span><br><span class="mut" style="font-size:12px">' + esc(sub) + '</span>' + (s ? '</button>' : '</span>') + (x.n ? '<span class="inote">' + esc(x.n) + '</span>' : '') + '</span></div>';
+        h += '<div class="item"><span class="num">' + n + '</span><span class="t">' + (s ? '<button data-vl="' + x.id + '">' : '<span class="nolink">') + '<span class="name serif" style="font-size:19px">' + esc(s ? s.titulo : x.t) + '</span><br><span class="mut" style="font-size:12px">' + esc(sub) + '</span>' + (s ? '</button>' : '</span>') + (s ? drumTag(x.id) : '') + (x.n ? '<span class="inote">' + esc(x.n) + '</span>' : '') + '</span></div>';
       });
       h += '</div>';
     });
@@ -1770,7 +1928,8 @@
     var h = '<div class="bar"><div class="wrap"><button class="back" data-act="listas">← Anteriores</button><span></span></div></div>';
     if (!rec) return h + '<div class="wrap song"><h1>Lista no encontrada</h1></div>';
     h += '<div class="wrap song"><div class="eyebrow">' + (pub ? 'Lista del equipo' : 'Lista guardada') + '</div><h1>' + esc(dateLabel(rec.date)) + '</h1>' + itemsView(rec.items, rec.roles);
-    h += '<div class="lbtns"><button class="btn" data-act="en-vivo-lista">En vivo con esta lista</button></div>';
+    if (!VI && G0 === 'bateria' && state.vcur && state.vcur.length) h += '<div class="lbtns"><button class="btn" data-vl="' + state.vcur[0].id + '">Armar la batería, canto por canto</button><button class="btn ghost" data-act="dr-lista">Copiar las estructuras</button><button class="btn ghost" data-act="dr-respaldo">Respaldo</button></div>';
+    h += '<div class="lbtns"><button class="btn' + (!VI && G0 === 'bateria' ? ' ghost' : '') + '" data-act="en-vivo-lista">En vivo con esta lista</button></div>';
     h += '<div class="lbtns"><button class="btn ghost" data-act="h-usar">Usar otra vez</button><button class="btn ghost" data-act="h-copiar">Copiar texto</button></div>';
     if (!pub) h += '<div class="lbtns"><button class="btn danger" data-act="h-borrar">Eliminar de las anteriores</button></div>';
     return h + '</div>';
@@ -1794,7 +1953,8 @@
     var rec = decodeShared(p), h = '<div class="bar"><div class="wrap"><button class="back" data-act="home">← Cancionero</button><span></span></div></div>';
     if (!rec) return h + '<div class="wrap song"><h1>Enlace no válido</h1><p class="sub">Pide que te vuelvan a mandar la lista.</p></div>';
     h += '<div class="wrap song"><div class="eyebrow">Lista recibida</div><h1>' + esc(dateLabel(rec.date)) + '</h1>' + itemsView(rec.items, rec.roles);
-    h += '<div class="lbtns"><button class="btn" data-act="en-vivo-lista">En vivo con esta lista</button></div>';
+    if (!VI && G0 === 'bateria' && state.vcur && state.vcur.length) h += '<div class="lbtns"><button class="btn" data-vl="' + state.vcur[0].id + '">Armar la batería, canto por canto</button><button class="btn ghost" data-act="dr-lista">Copiar las estructuras</button><button class="btn ghost" data-act="dr-respaldo">Respaldo</button></div>';
+    h += '<div class="lbtns"><button class="btn' + (!VI && G0 === 'bateria' ? ' ghost' : '') + '" data-act="en-vivo-lista">En vivo con esta lista</button></div>';
     h += '<div class="lbtns"><button class="btn ghost" data-act="x-usar">Usar como lista del domingo</button><button class="btn ghost" data-act="x-guardar">Guardar en anteriores</button></div>';
     return h + '</div>';
   }
@@ -2214,6 +2374,8 @@
       keepScroll(function () { vids.forEach(function (i) { var v = state.voz[i]; if (v && v[vk] != null) { setShift(i, v[vk]); cnt++; } }); save(); });
       toast(cnt ? 'Tono de ' + (vk === 'h' ? 'hombre' : 'mujer') + ' aplicado a ' + cnt + ' de ' + vids.length + ' cantos' : 'Ningún canto de la lista tiene guardado tono de ' + (vk === 'h' ? 'hombre' : 'mujer') + ' todavía');
     }
+    else if (a === 'dr-respaldo') sheetDrumBackup();
+    else if (a === 'dr-lista') copyText(drumListText(), 'Estructuras copiadas');
     else if (a === 'agregar') { state.filter = 'todos'; go('/'); }
     else if (a === 'pegar') sheetPegar();
     else if (a === 'guardar-lista') {
@@ -2271,9 +2433,10 @@
     var q = $('#q'); if (q) q.addEventListener('input', function () { state.q = q.value; refreshList(); });
   }
   document.addEventListener('click', function (e) {
-    var el = e.target.closest ? e.target.closest('[data-go],[data-filter],[data-kf],[data-act],[data-mv],[data-rm],[data-rk],[data-rmode],[data-ck],[data-play],[data-ckapply],[data-ptab],[data-pr],[data-help],[data-add],[data-pk],[data-cintatab],[data-cs],[data-cp],[data-entk],[data-entm],[data-entd],[data-chord],[data-vstyle],[data-vplay],[data-seq],[data-pseq],[data-adj],[data-sw],[data-note],[data-vz],[data-vzs],[data-pjump],[data-mt],[data-mtb],[data-vl],[data-unstar],[data-inst],[data-vox],[data-vf],[data-vfall]') : null;
+    var el = e.target.closest ? e.target.closest('[data-go],[data-filter],[data-kf],[data-act],[data-mv],[data-rm],[data-rk],[data-rmode],[data-ck],[data-play],[data-ckapply],[data-ptab],[data-pr],[data-help],[data-add],[data-pk],[data-cintatab],[data-cs],[data-cp],[data-entk],[data-entm],[data-entd],[data-chord],[data-vstyle],[data-vplay],[data-seq],[data-pseq],[data-adj],[data-sw],[data-note],[data-vz],[data-vzs],[data-pjump],[data-mt],[data-mtb],[data-vl],[data-unstar],[data-inst],[data-vox],[data-vf],[data-vfall],[data-dr]') : null;
     if (!el) return;
     var r = route(), a;
+    if ((a = el.getAttribute('data-dr'))) { drumAct(a, +el.getAttribute('data-i'), el.getAttribute('data-v') || '', Number(r.id)); return; }
     if ((a = el.getAttribute('data-unstar'))) { var uid = Number(a); keepScroll(function () { state.list = state.list.filter(function (x) { return x !== uid; }); delete state.sec[uid]; delete state.semis[uid]; delete state.inotes[uid]; save(); }); toast('Quitado de la lista'); return; }
     if ((a = el.getAttribute('data-vl'))) { if (r.name !== 'c') state.origin = location.hash || '#/'; state.vlist = state.vcur || []; go('/c/' + a + '/v'); return; }
     if ((a = el.getAttribute('data-inst'))) { setInst(a); return; }
@@ -2384,6 +2547,7 @@
     if (k === 'r' || k === 'R') { doAct(r.name === 'c' && state.byId[r.id] ? 'panel-open' : 'recursos', r.id); return; }
     if (k === 'c' || k === 'C') { doAct(r.name === 'c' && state.byId[r.id] ? 'panel-circulo' : 'circulo', r.id); return; }
     if (r.name !== 'c' || !state.byId[r.id]) return;
+    if (!VI && G0 === 'bateria' && k !== ']' && k !== '[') return;   // la vista de batería no usa los atajos de tono ni de escenario
     if (k === '+' || k === '=') { e.preventDefault(); doAct('up', r.id); }
     else if (k === '-' || k === '_' || k === '−') { e.preventDefault(); doAct('down', r.id); }
     else if (k === '0') doAct('reset', r.id);
@@ -2402,6 +2566,18 @@
   document.addEventListener('change', function (e) { var t = e.target; if (t && t.id === 'ldate') { state.ldate = t.value; save(); } });
   document.addEventListener('input', function (e) {
     var t = e.target; if (!t || !t.getAttribute) return;
+    var dn = t.getAttribute('data-drn'), dp = t.getAttribute('data-drp');
+    if (dn !== null || dp !== null || t.hasAttribute('data-drs') || t.hasAttribute('data-drb')) {
+      var rid = Number(route().id), dd = drumRec(rid, true);
+      if (dd) {
+        if (dn !== null) { if (dd.steps[+dn]) dd.steps[+dn].n = t.value; }
+        else if (dp !== null) { if (dd.steps[+dp]) dd.steps[+dp].p = t.value; }
+        else if (t.hasAttribute('data-drs')) dd.nota = t.value;
+        else dd.bpm = t.value.replace(/\D/g, '').slice(0, 3);
+        drumSave();
+      }
+      return;
+    }
     var r = t.getAttribute('data-role');
     if (r) { if (t.value.trim()) state.roles[r] = t.value; else delete state.roles[r]; save(); return; }
     if (t.id === 'mslider') { setBpm(+t.value, true); return; }

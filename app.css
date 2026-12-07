@@ -695,3 +695,25 @@ body.hascinta .song { padding-bottom: calc(var(--tools-h) + 190px); }
 .voxg .tag.on { background: var(--fg); color: var(--bg); border-color: var(--fg); }
 .ck.dimn { border-bottom: 2px dotted var(--mut); cursor: pointer; }
 .ck.dimn.fx { border-bottom: 2px solid var(--fg); }
+
+/* batería: partes del canto con su ritmo y sus notas */
+.drum .drbpm { display: flex; align-items: center; gap: 10px; margin: 14px 0 6px; color: var(--mut); font-size: 14px; }
+.drum .drbpm input { width: 84px; height: 44px; border-radius: 10px; border: 1px solid var(--cardl); background: var(--card); color: var(--fg); padding: 0 10px; font: inherit; font-size: 17px; text-align: center; outline: none; }
+.drstep { background: var(--card); border: 1px solid var(--cardl); border-radius: 8px; padding: 12px 12px 14px; margin: 14px 0; }
+.drh { display: flex; align-items: center; gap: 8px; }
+.drn { flex: none; width: 26px; height: 26px; border-radius: 50%; border: 1px solid var(--line); display: inline-flex; align-items: center; justify-content: center; font-size: 12px; color: var(--mut); }
+.drp { flex: 1; min-width: 0; height: 44px; border: 0; border-bottom: 1px solid var(--line); background: none; color: var(--fg); font: inherit; font-family: Georgia, serif; font-size: 20px; padding: 0 4px; outline: none; border-radius: 0; }
+.drp:focus { border-bottom-color: var(--fg); }
+.drh .mini { display: flex; flex: none; }
+.drh .mini button { width: 36px; height: 40px; color: var(--mut); font-size: 16px; }
+.drh .mini button:disabled { opacity: .25; }
+.drch { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 10px; }
+.drch .chip { padding: 9px 15px; font-size: 15px; }
+.drnote { display: block; width: 100%; box-sizing: border-box; border-radius: 10px; border: 1px solid var(--cardl); background: var(--bg); color: var(--fg); padding: 10px 12px; font: inherit; font-size: 15px; line-height: 1.4; resize: vertical; outline: none; -webkit-appearance: none; }
+.drnote:focus { border-color: var(--mut); }
+.drum > .drnote { background: var(--card); }
+.drs { display: block; margin-top: 3px; font-size: 12px; color: var(--mut); }
+.drs.ok { color: var(--fg); }
+.drl { margin: 24px 0 8px; }
+.drl summary { cursor: pointer; color: var(--mut); font-size: 14px; padding: 8px 0; }
+.drl .pl { margin-left: 2px; }
