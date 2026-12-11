@@ -1,4 +1,4 @@
-/* Cancionero · Área de alabanza
+/* Himnario · Área de alabanza
    Sin servidor y sin cuentas. Los cantos se importan desde un archivo y se guardan solo en este teléfono. */
 (function () {
   'use strict';
@@ -29,7 +29,7 @@
 
   var state = {
     songs: [], byId: {}, total: 0,
-    q: '', filter: 'todos', kf: '',          // kf: filtro por tono ('' = todos; '4m' = Em)
+    q: '', filter: '', kf: '', kq: '',       // filter: '' = aún no se pide ninguna lista; kf: raíz del tono ('' = todas; '7' = G); kq: '' | 'M' | 'm'
     theme: LS.get('theme', 'dark'),         // dark | light | auto
     notation: LS.get('notation', 'abc') === 'num' ? 'num' : 'abc',    // abc (cifrado americano C D E F) | num (1 4 5)
     size: LS.get('size', 17),
@@ -40,6 +40,7 @@
     hist: LS.get('lhist', []),              // listas anteriores
     ldate: LS.get('ldate', ''),             // fecha de la lista actual (AAAA-MM-DD)
     fit: LS.get('fit', true),               // ajustar el canto al ancho de la pantalla
+    cinst: LS.get('cinst', ''),             // instrumento con el que se ve cómo tocar un acorde
     vstyle: LS.get('vstyle', 'basic'),      // estilo del acorde en piano: basic | pad | jazz
     roles: LS.get('lroles', {}),            // privilegios: quién toca qué
     inotes: LS.get('lnotes', {}),           // id -> nota del canto en la lista actual
@@ -590,7 +591,7 @@
     rows.forEach(function (r) {
       h += '<tr><td class="rn">' + esc(r.roman) + '</td><td class="rc">' + chordChip(r.root + r.tri, kk) + '</td><td>' + chordChip(r.root + r.sev, kk) + '</td><td><b>' + esc(r.mode) + '</b><span class="rnotes">' + esc(r.notes.map(acc).join(' ')) + '</span></td></tr>';
     });
-    h += '</table></div><p class="cap">Toca un acorde para ver las notas y cómo tocarlo en el piano. ' + (minor ?'En tonalidades menores el acorde V suele tocarse mayor (por ejemplo ' + esc(acc(spellDeg(root, 5, 7))) + ' o ' + esc(acc(spellDeg(root, 5, 7))) + '7): viene de la menor armónica.' : 'Las notas del modo son las mismas de la escala; solo cambia la nota donde empiezas.') + '</p>';
+    h += '</table></div><p class="cap">Toca un acorde para ver las notas y cómo tocarlo en piano, guitarra, bajo, sax tenor o trompeta. ' + (minor ?'En tonalidades menores el acorde V suele tocarse mayor (por ejemplo ' + esc(acc(spellDeg(root, 5, 7))) + ' o ' + esc(acc(spellDeg(root, 5, 7))) + '7): viene de la menor armónica.' : 'Las notas del modo son las mismas de la escala; solo cambia la nota donde empiezas.') + '</p>';
     return h;
   }
   // grados: qué función cumple cada acorde del tono y cómo se siente
@@ -879,13 +880,13 @@
     }
   }
 
-  function row(s, curId) {
+  function row(s, curId, snip) {
     var inL = state.filter === 'lista', sh = inL ? (state.semis[s.id] || 0) : (String(s.id) === String(curId) ? shiftOf(s.id) : 0);
     var base = s.tonos && s.tonos[0] ? s.tonos[0] : '';
     var tone = base;
     if (sh) { var k = parseKey(base); var c = mk((k.idx + sh + 120) % 12, k.minor, sh, 'abc'); tone = keyName(c.tonic, k.minor, c); }
     var star = state.list.indexOf(s.id) >= 0 ? '<span class="star" data-unstar="' + s.id + '" role="button" aria-label="Quitar de la lista" title="Quitar de la lista del domingo">★</span>' : '';
-    return '<li><button class="row' + (String(s.id) === String(curId) ? ' cur' : '') + '" data-go="c/' + s.id + (inL ? '/l' : '') + '"><span class="t"><span class="name">' + esc(s.titulo) + '</span><span class="meta">' + esc(s.seccion) + (s.autor ? ' · ' + esc(s.autor) : '') + '</span></span>' + star + '<span class="tone">' + esc(acc(tone)) + (sh ? '<small>' + (sh > 0 ? '+' : '') + sh + '</small>' : '') + '</span></button></li>';
+    return '<li><button class="row' + (String(s.id) === String(curId) ? ' cur' : '') + '" data-go="c/' + s.id + (inL ? '/l' : '') + '"><span class="t"><span class="name">' + esc(s.titulo) + '</span><span class="meta">' + esc(s.seccion) + (s.autor ? ' · ' + esc(s.autor) : '') + '</span>' + (snip ? '<span class="snip">' + snip + '</span>' : '') + '</span>' + star + '<span class="tone">' + esc(acc(tone)) + (sh ? '<small>' + (sh > 0 ? '+' : '') + sh + '</small>' : '') + '</span></button></li>';
   }
   function chip(v, label) { return '<button class="chip' + (state.filter === v ? ' on' : '') + '" data-filter="' + esc(v) + '">' + esc(label) + '</button>'; }
   function chipsHtml() {
@@ -893,18 +894,38 @@
     return chip('todos', 'Todos') + chip('Alabanza', 'Alabanza') + chip('Adoración', 'Adoración') + chip('lista', 'Lista (' + state.list.length + ')');
   }
   /* filtro por tono: solo salen los tonos que de verdad tienen cantos, con cuántos hay en cada uno */
-  function keyId(t) { var k = parseKey(t); return k.idx + (k.minor ? 'm' : ''); }
+  var ROOT_LBL = ['C', 'C♯/D♭', 'D', 'D♯/E♭', 'E', 'F', 'F♯/G♭', 'G', 'G♯/A♭', 'A', 'A♯/B♭', 'B'];
+  function keyMatch(s) {
+    if (state.kf === '' && !state.kq) return true;
+    return (s.tonos || []).some(function (t) { var k = parseKey(t); return (state.kf === '' || String(k.idx) === state.kf) && (!state.kq || (state.kq === 'm') === !!k.minor); });
+  }
+  // una sola fila de raíces (C, D, E…); Mayor y Menor se eligen aparte
   function keyChipsHtml() {
-    var cnt = {};
+    var cnt = {}, h = '', i;
     state.songs.forEach(function (s) {
-      var seen = {};
-      (s.tonos || []).forEach(function (t) { var id = keyId(t); if (seen[id]) return; seen[id] = 1; var k = parseKey(t); (cnt[id] = cnt[id] || { n: 0, idx: k.idx, minor: k.minor }).n++; });
+      var seen = {}; if (state.filter === 'lista' && state.list.indexOf(s.id) < 0) return; if (state.filter && state.filter !== 'todos' && state.filter !== 'lista' && s.seccion !== state.filter) return;
+      (s.tonos || []).forEach(function (t) { var k = parseKey(t); if (state.kq && (state.kq === 'm') !== !!k.minor) return; if (seen[k.idx]) return; seen[k.idx] = 1; cnt[k.idx] = (cnt[k.idx] || 0) + 1; });
     });
-    var ids = Object.keys(cnt).sort(function (a, b) { var x = cnt[a], y = cnt[b]; return (x.minor ? 1 : 0) - (y.minor ? 1 : 0) || x.idx - y.idx; });
-    return '<button class="chip' + (!state.kf ? ' on' : '') + '" data-kf="">Todos</button>' + ids.map(function (id) {
-      var x = cnt[id];
-      return '<button class="chip' + (state.kf === id ? ' on' : '') + '" data-kf="' + id + '" aria-label="Tono ' + esc(keyLabel(x.idx, x.minor)) + ', ' + x.n + ' cantos">' + esc(keyLabel(x.idx, x.minor)) + '<small>' + x.n + '</small></button>';
-    }).join('');
+    for (i = 0; i < 12; i++) if (cnt[i]) h += '<button class="chip' + (state.kf === String(i) ? ' on' : '') + '" data-kf="' + i + '" aria-label="Tono ' + esc(ROOT_LBL[i]) + ', ' + cnt[i] + ' cantos">' + esc(ROOT_LBL[i]) + '<small>' + cnt[i] + '</small></button>';
+    return h;
+  }
+  /* búsqueda por la letra: el texto del canto sin acordes, sin acentos ni mayúsculas, guardado en el canto */
+  function lyr(s) {
+    if (s._ly) return s._ly;
+    var p = (s.cuerpo || []).filter(function (b) { return b.k === 'line' && b.t; }).map(function (b) { return b.t.replace(/\[[^\]]*\]/g, ''); }).join(' ').replace(/\s+/g, ' ').trim();
+    return (s._ly = { p: p, n: norm(p) });
+  }
+  function lyrHit(s, q) {
+    var L = lyr(s), i = L.n.indexOf(q), len = q.length, ws, w;
+    if (i < 0) {                                   // varias palabras sueltas: todas deben estar en el canto
+      ws = q.split(/\s+/).filter(function (x) { return x.length > 1; });
+      if (ws.length < 2 || !ws.every(function (x) { return L.n.indexOf(x) >= 0; })) return null;
+      w = ws.reduce(function (a, b) { return b.length > a.length ? b : a; }, ''); i = L.n.indexOf(w); len = w.length;
+    }
+    var from = Math.max(0, i - 34), to = Math.min(L.p.length, i + len + 46), src = L.p.length === L.n.length ? L.p : L.n, sp;
+    if (from > 0) { sp = src.indexOf(' ', from); if (sp >= 0 && sp < i) from = sp + 1; }
+    if (to < src.length) { sp = src.lastIndexOf(' ', to); if (sp > i + len) to = sp; }
+    return (from > 0 ? '…' : '') + esc(src.slice(from, i)) + '<mark>' + esc(src.slice(i, i + len)) + '</mark>' + esc(src.slice(i + len, to)) + (to < src.length ? '…' : '');
   }
   // cambio rápido de instrumento, de un toque: acordes (piano, guitarra, bajo) y vientos juntos; si es de la otra versión, la abre
   var INSTR_SHORT = { piano: 'Teclado', guitarra: 'Guitarra', bajo: 'Bajo', alto: 'Sax alto', tenor: 'Sax tenor', soprano: 'Sax soprano', trompeta: 'Trompeta', flauta: 'Flauta', bateria: 'Batería' };
@@ -933,7 +954,7 @@
     var old = $('.pick'); if (old) old.remove();
     var el = document.createElement('div'); el.className = 'pick'; el.setAttribute('role', 'dialog');
     function btn(k) { var x = INSTR[k]; return '<button class="pk' + (G0 === k ? ' on' : '') + '" data-pickinst="' + k + '"><b class="serif">' + esc(x.n) + '</b><small>' + esc(x.d) + '</small></button>'; }
-    el.innerHTML = '<div class="pickin"><div class="eyebrow">Área de alabanza</div><h1>¿Qué <i>tocas</i>?</h1><p class="sub">Elige tu instrumento y el cancionero se abre listo para ti. Lo puedes cambiar cuando quieras desde el menú.</p>' +
+    el.innerHTML = '<div class="pickin"><div class="eyebrow">Área de alabanza</div><h1>¿Qué <i>tocas</i>?</h1><p class="sub">Elige tu instrumento y el himnario se abre listo para ti. Lo puedes cambiar cuando quieras desde el menú.</p>' +
       '<div class="lbl">Acordes</div><div class="pkg">' + ['piano', 'guitarra', 'bajo'].map(btn).join('') + '</div>' +
       '<div class="lbl">Vientos · las notas en tu tono</div><div class="pkg">' + VINST_ORDER.map(btn).join('') + '</div>' +
       '<div class="lbl">Ritmo</div><div class="pkg">' + btn('bateria') + '</div>' +
@@ -961,27 +982,45 @@
     if (m) go('/c/' + m.id); else toast('Ese canto no está en esta versión');
   }
   function listHtml() {
-    var q = norm(state.q).trim(), n = 0, out = '', last = '', r = route(), curId = r.name === 'c' ? r.id : '';
+    var q = norm(state.q).trim(), n = 0, out = '', last = '', r = route(), curId = r.name === 'c' ? r.id : '', byLy = [];
+    // el himnario no se despliega entero: hace falta buscar o elegir una lista (Alabanza, Adoración…) o un tono
+    if (!q && !state.filter && state.kf === '' && !state.kq) return '<li class="hint"><b class="serif">Busca un canto</b>Escribe su nombre o una frase de la letra. O elige arriba Alabanza o Adoración y un tono, y se abren los cantos.<button class="btn ghost" data-filter="todos">Ver todos (' + state.total + ')</button></li>';
     state.songs.forEach(function (s) {
       if (state.filter === 'lista' && state.list.indexOf(s.id) < 0) return;
-      if (state.filter !== 'todos' && state.filter !== 'lista' && s.seccion !== state.filter) return;
-      if (q && norm(s.titulo).indexOf(q) < 0 && !(s.autor && norm(s.autor).indexOf(q) >= 0)) return;
-      if (state.kf && !(s.tonos || []).some(function (t) { return keyId(t) === state.kf; })) return;
+      if (state.filter && state.filter !== 'todos' && state.filter !== 'lista' && s.seccion !== state.filter) return;
+      if (!keyMatch(s)) return;
+      if (q && norm(s.titulo).indexOf(q) < 0 && !(s.autor && norm(s.autor).indexOf(q) >= 0)) {
+        if (q.length >= 3) { var sn = lyrHit(s, q); if (sn) byLy.push([s, sn]); }
+        return;
+      }
       var L = sortKey(s.titulo).charAt(0).toUpperCase();
       if (!q && L !== last) { out += '<li class="letter" aria-hidden="true">' + esc(L) + '</li>'; last = L; }
       out += row(s, curId); n++;
     });
-    return n ? out : '<li class="empty">' + (state.kf ? 'No hay cantos con ese nombre en ese tono.' : 'No hay cantos con ese nombre.') + '</li>';
+    if (byLy.length) {
+      out += '<li class="letter" aria-hidden="true">En la letra · ' + byLy.length + (byLy.length === 1 ? ' canto' : ' cantos') + '</li>';
+      byLy.forEach(function (x) { out += row(x[0], curId, x[1]); n++; });
+    }
+    return n ? out : '<li class="empty">' + (q ? 'No hay cantos con eso en el nombre ni en la letra' : 'No hay cantos con ese filtro') + (state.kf !== '' || state.kq ? ' en ese tono.' : '.') + '</li>';
   }
   function refreshList() {
     var l = $('#list'); if (l) l.innerHTML = listHtml();
     var c = $('#chips'); if (c) c.innerHTML = chipsHtml();
-    var k = $('#kchips'); if (k) k.innerHTML = keyChipsHtml();
+    var k = $('#kchips'); if (k) { k.innerHTML = keyChipsHtml(); k.hidden = !state.kOpen; }
+    var kb = $('#kbar'); if (kb) kb.innerHTML = kBarHtml();
+  }
+  // el filtro de tono va recogido: un botón que despliega las raíces (C, D, E…) y aparte Mayor / Menor
+  function kBarHtml() {
+    var lbl = 'Tono' + (VI ? ' (concierto)' : ''), on = state.kf !== '';
+    if (on) lbl = 'Tono: ' + ROOT_LBL[+state.kf];
+    return '<button class="chip ktog' + (on ? ' on' : '') + '" data-act="k-toggle" aria-expanded="' + !!state.kOpen + '">' + esc(lbl) + (state.kOpen ? ' ▴' : ' ▾') + '</button>' +
+      '<button class="chip' + (state.kq === 'M' ? ' on' : '') + '" data-kq="M">Mayor</button><button class="chip' + (state.kq === 'm' ? ' on' : '') + '" data-kq="m">Menor</button>' +
+      (on || state.kq ? '<button class="chip kclr" data-act="k-clear" aria-label="Quitar el filtro de tono">✕ Quitar</button>' : '');
   }
 
   function homeBody() {
     var h = '<div class="top"><svg class="ic" aria-label="Área de alabanza"><use href="#ic"/></svg><div class="top-actions"><button class="menubtn" data-act="menu" aria-label="Menú" title="Listas y herramientas">☰︎ Menú</button>' + helpBtn('page') + '<button class="iconbtn" data-act="ajustes" aria-label="Ajustes" title="Ajustes">⚙︎</button></div></div>';
-    h += '<div class="eyebrow">Área de alabanza' + (VI ? ' · Vientos' : '') + '</div><h1>' + (VI ? 'Cantos para <i>vientos</i>' : 'Nuestros <i>cantos</i>') + '</h1>';
+    h += '<div class="eyebrow">Área de alabanza' + (VI ? ' · Vientos' : '') + '</div><h1>' + (VI ? 'Cantos para <i>vientos</i>' : 'Nuestro <i>himnario</i>') + '</h1>';
     if (!state.total) return h + '<p class="sub">Todavía no hay cantos en este dispositivo.</p>' + importCard();
     h += instQuick();
     var up = pubUpcoming();
@@ -989,9 +1028,9 @@
     var nl = validIds().length;
     h += '<div class="armrow"><button class="armbtn" data-act="armar"><span class="ai">' + ico('list', 22) + '</span><span class="at"><b class="serif">Armar la lista</b><small>' + nl + (nl === 1 ? ' canto' : ' cantos') + ' · ' + esc(dateLabel(curDate()).replace(/^\S+ /, '').replace(' de 20', ' 20')) + '</small></span></button><button class="armbtn" data-act="practica"><span class="ai">' + ico('wave', 22) + '</span><span class="at"><b class="serif">Práctica</b><small>Pad, escalas y progresiones</small></span></button></div>';
     var lsum = lnSum(); h += '<div class="armrow"><button class="armbtn" data-go="aprende"><span class="ai">' + ico('note', 22) + '</span><span class="at"><b class="serif">Aprender</b><small>' + lsum.done + ' de ' + lsum.total + ' lecciones · ' + esc(lnRank(lsum.done)) + '</small></span></button></div>';
-    h += '<input id="q" class="search" type="search" placeholder="Buscar por nombre" value="' + esc(state.q) + '" autocomplete="off" autocapitalize="none" spellcheck="false">';
+    h += '<input id="q" class="search" type="search" placeholder="Buscar por nombre o por la letra" value="' + esc(state.q) + '" autocomplete="off" autocapitalize="none" spellcheck="false">';
     h += '<div class="chips" id="chips">' + chipsHtml() + '</div>';
-    h += '<div class="lbl kflbl">Tono' + (VI ? ' (en concierto)' : '') + '</div><div class="chips kchips" id="kchips">' + keyChipsHtml() + '</div>';
+    h += '<div class="kfbar" id="kbar">' + kBarHtml() + '</div><div class="chips kchips" id="kchips"' + (state.kOpen ? '' : ' hidden') + '>' + keyChipsHtml() + '</div>';
     h += '<ul class="list" id="list">' + listHtml() + '</ul>';
     return h;
   }
@@ -1200,7 +1239,7 @@
   }
 
   /* --- el camino: pistas y lecciones --- */
-  var LN_TRACKS = [['teo', 'Teoría para todos', 'Lo que todo músico del equipo necesita'], ['arm', 'Armonía', 'Teclado, guitarra y bajo'], ['mel', 'Melodía', 'Vientos: tu instrumento y tu tono'], ['par', 'Leer partituras', 'Tronco común: de cero a leer una partitura'], ['rit', 'Ritmo', 'Batería y el pulso del grupo']];
+  var LN_TRACKS = [['teo', 'Teoría para todos', 'Lo que todo músico del equipo necesita'], ['arm', 'Armonía', 'Teclado, guitarra y bajo'], ['mel', 'Melodía', 'Vientos: tu instrumento y tu tono'], ['par', 'Leer partituras', 'Tronco común: de cero a leer una partitura'], ['rit', 'Ritmo', 'Batería y el pulso del grupo'], ['avz', 'Armonía avanzada', 'Dominantes, notas de paso, acordes prestados y más']];
   var LN_LV = { 1: 'Básico', 2: 'Intermedio', 3: 'Avanzado' };
   var LN_L = [
     { id: 't1', tr: 'teo', lv: 1, t: 'Las notas y los semitonos', d: 'Las 12 notas, tonos y semitonos',
@@ -1304,10 +1343,10 @@
         ['Los acordes con diagonal (C/E) indican…', 'qué nota va en el bajo', ['el tono del canto', 'la 7.ª del acorde', 'que se toca más fuerte'], 'Lo de la derecha de la diagonal es la nota del bajo.'],
         ['En 1.ª inversión el bajo toca…', 'la 3.ª del acorde', ['la raíz', 'la 5.ª', 'la 7.ª'], 'C/E: la E es la 3.ª de C.'],
         ['¿Para qué sirven las inversiones en una progresión?', 'para que el bajo se mueva suave, por grados', ['para cambiar de tono', 'para tocar más rápido', 'para tocar más fuerte'], 'C – G/B – Am: el bajo baja C, B, A.']], 3)).slice(0, 8); } },
-    { id: 'a3', tr: 'arm', lv: 2, t: 'Transportar y usar el capo', d: 'Cambiar un canto de tono',
-      intro: ['Para <b>transportar</b> un canto, piensa en grados: si el canto es I – V – vi – IV, en cualquier tono sigue siendo I – V – vi – IV.', 'En la app, con <b>−</b> y <b>+</b> subes o bajas medio tono, y ahí mismo ves el nuevo tono.', 'Con <b>capo</b> en la guitarra cada traste sube medio tono: tocas la misma forma de acorde, pero suena más arriba (forma de G con capo 2 = A).'],
-      fx: 'Capo en el traste N = la forma sube N semitonos', demo: [],
-      qs: function () { return lnRep(gTranspose, 5).concat(lnRep(gCapo, 3)); } },
+    { id: 'a3', tr: 'arm', lv: 2, t: 'Transportar un canto', d: 'Cambiar de tono (el capo es solo de guitarra)',
+      intro: function () { return ['Para <b>transportar</b> un canto, piensa en grados: si el canto es I – V – vi – IV, en cualquier tono sigue siendo I – V – vi – IV.', 'En la app, con <b>−</b> y <b>+</b> subes o bajas medio tono, y ahí mismo ves el nuevo tono.'].concat(G0 === 'guitarra' ? ['Con <b>capo</b> en la guitarra cada traste sube medio tono: tocas la misma forma de acorde, pero suena más arriba (forma de G con capo 2 = A).'] : ['El <b>capo</b> es un recurso de la guitarra (cada traste sube medio tono). En teclado o bajo no se usa: ahí simplemente tocas los acordes del nuevo tono.']); },
+      fx: function () { return G0 === 'guitarra' ? 'Capo en el traste N = la forma sube N semitonos' : 'Mismos grados, otro tono'; }, demo: [],
+      qs: function () { return G0 === 'guitarra' ? lnRep(gTranspose, 5).concat(lnRep(gCapo, 3)) : lnRep(gTranspose, 8); } },
     { id: 'a4', tr: 'arm', lv: 2, t: 'Cadencias: cómo cerrar una frase', d: 'Auténtica, plagal, rota y suspendida',
       intro: ['Una <b>cadencia</b> son los dos últimos acordes de una frase. Cada una cierra de forma distinta.', '<b>Auténtica</b>: V → I (cierre firme, como un punto). <b>Plagal</b>: IV → I (el «amén»). <b>Rota</b>: V → vi (sorprende, no cierra). <b>Semicadencia</b>: termina en V (queda suspendida, como una coma).', 'Escúchalas en la pantalla <b>Práctica</b> tocando progresiones.'],
       fx: 'V→I auténtica · IV→I plagal · V→vi rota · …→V suspendida', demo: [],
@@ -1365,7 +1404,7 @@
         ['Lo primero que debe cuidar la batería es…', 'un pulso estable', ['tocar muy rápido', 'los rellenos', 'los platillos'], 'Todo el grupo se apoya en el pulso.'],
         ['El tempo se mide en…', 'BPM (pulsos por minuto)', ['semitonos', 'compases', 'decibeles'], 'BPM = beats per minute.'],
         ['120 BPM significa…', '120 tiempos cada minuto (2 por segundo)', ['120 compases por minuto', '12 tiempos por segundo', '1 tiempo por segundo'], '120 / 60 = 2 tiempos por segundo.'],
-        ['El tempo normal de alabanza en este cancionero es…', 'unos 155 BPM', ['unos 70 BPM', 'unos 40 BPM', 'unos 220 BPM'], 'Alabanza ~155 BPM; adoración ~70 BPM.'],
+        ['El tempo normal de alabanza en este himnario es…', 'unos 155 BPM', ['unos 70 BPM', 'unos 40 BPM', 'unos 220 BPM'], 'Alabanza ~155 BPM; adoración ~70 BPM.'],
         ['Si el canto es de adoración, normalmente el tempo es…', 'más lento (unos 70 BPM)', ['más rápido (unos 155 BPM)', 'igual que alabanza', 'no tiene tempo'], 'Adoración ~70 BPM.']], 8); } },
     { id: 'r2', tr: 'rit', lv: 1, t: 'Figuras y subdivisión', d: 'Negras, corcheas y contratiempos',
       intro: ['Cada tiempo se puede dividir. En 4/4: <b>negra</b> = 1 tiempo · <b>corchea</b> = medio tiempo · <b>semicorchea</b> = un cuarto · <b>blanca</b> = 2 tiempos · <b>redonda</b> = 4 tiempos.', 'Contar corcheas se dice <b>«1 y 2 y 3 y 4 y»</b>. El «y» entre los tiempos es el <b>contratiempo</b>.', 'Un <b>silencio</b> también dura lo que dura su figura: tocar callado también es ritmo.'],
@@ -1669,7 +1708,169 @@
       qs: function () { return lnRep(function () { return gReadBuild('sol', 5, 'C4', 'A5'); }, 2).concat(lnRep(function () { return gReadBuild('fa', 4, 'E2', 'E4'); }, 1), lnRep(gDirection, 2), lnRep(gIntervalStaff, 2), lnRep(gMeasure, 1)); } }
   ];
   LN_L = LN_L.concat(LN_PAR);
+
+  /* --- acordes híbridos y módulo de armonía avanzada --- */
+  // triada sobre un bajo que NO es su raíz: el bajo manda y las notas de arriba dan el color
+  var LN_HY = [
+    { off: 4, tri: 'm', suf: 'maj7', pcs: [0, 4, 7, 11], why: 'Em sobre C: arriba suenan E, G y B. Contadas desde el bajo C son la 3.ª, la 5.ª y la 7.ª mayor.' },
+    { off: 7, tri: '', suf: 'maj9 (sin 3.ª)', pcs: [0, 7, 11, 2], why: 'G sobre C: arriba suenan G, B y D. Desde el bajo C son la 5.ª, la 7.ª mayor y la 9.ª: un acorde abierto, sin 3.ª.' },
+    { off: 9, tri: 'm', suf: '6 (sin 5.ª)', pcs: [0, 4, 9], why: 'Am sobre C: arriba suenan A, C y E. Con el bajo en C es la 6.ª, la raíz y la 3.ª: un C6.' },
+    { off: 10, tri: '', suf: '9sus4 (sin 5.ª)', pcs: [0, 10, 2, 5], why: 'B♭ sobre C: arriba suenan B♭, D y F. Desde el bajo C son la 7.ª menor, la 9.ª y la 4.ª: un C9sus4.' }
+  ];
+  function lnHyWhy(h) { var D = { 0: 'raíz', 2: '9.ª', 4: '3.ª', 5: '4.ª', 7: '5.ª', 9: '6.ª', 10: '7.ª menor', 11: '7.ª mayor' }, up = [0, h.e.tri ? 3 : 4, 7].map(function (x) { return (h.bi + h.e.off + x) % 12; }); return acc(h.tri) + ' sobre ' + acc(h.bass) + ': arriba suenan ' + up.map(function (p) { return acc(spell(p, h.fl)); }).join(', ') + '. Desde el bajo son: ' + up.map(function (p) { return D[(p - h.bi + 12) % 12] || '?'; }).join(', ') + '.'; }
+  function lnHyBuild(bass) {
+    var bi = noteIdx(bass), e = lnPick(LN_HY), fl = e.off === 10 || useFlats(bi, false), tr = (bi + e.off) % 12;
+    return { bass: bass, bi: bi, fl: fl, e: e, tri: spell(tr, fl) + e.tri, name: acc(bass) + e.suf, nm: function (x) { return acc(bass) + x.suf; } };
+  }
+  function gHybridReal() {
+    var h = lnHyBuild(lnPick(['C', 'F', 'G', 'D', 'A', 'E'])), wr = LN_HY.filter(function (x) { return x !== h.e; }).map(h.nm).concat([acc(h.tri), acc(h.bass) + 'm7', acc(h.bass) + '7']);
+    return lnMc('El acorde <b>' + acc(h.tri) + '/' + acc(h.bass) + '</b> es híbrido. ¿Cuál es el acorde <b>real</b> (con su fundamental)?', h.name, wr, acc(h.tri) + '/' + acc(h.bass) + ' = ' + h.name + '. La fundamental es el bajo (' + acc(h.bass) + '). ' + lnHyWhy(h));
+  }
+  function gHybridRoot() {
+    var h = lnHyBuild(lnPick(['C', 'F', 'G', 'D', 'A', 'E'])), t = spell((h.bi + h.e.off) % 12, h.fl), third = spell((h.bi + h.e.off + (h.e.tri ? 3 : 4)) % 12, h.fl);
+    return lnMc('En el acorde <b>' + acc(h.tri) + '/' + acc(h.bass) + '</b>, ¿cuál es la <b>fundamental</b> (la nota sobre la que se construye el acorde real)?', acc(h.bass), [acc(t), acc(third), acc(spell((h.bi + 7) % 12, h.fl)), acc(spell((h.bi + 5) % 12, h.fl))], 'La nota que va después de la diagonal es el bajo, y el bajo es la fundamental del acorde real: ' + acc(h.tri) + '/' + acc(h.bass) + ' → ' + h.name + '.');
+  }
+  function gHybridBuild() {
+    var h = lnHyBuild(lnPick(['C', 'F', 'G', 'D', 'A'])), notes = h.e.pcs.map(function (x) { return spell((h.bi + x) % 12, h.fl); });
+    return lnBuild('Arma las notas del acorde real de <b>' + acc(h.tri) + '/' + acc(h.bass) + '</b> (' + h.name + '): toca todas sus notas.', notes, false, h.name + ' = ' + notes.map(acc).join(' – ') + '. ' + lnHyWhy(h));
+  }
+  // dominantes secundarias: el V7 de otro grado de la tonalidad
+  function lnSecs(root) {
+    var rows = diatonic(root, false), ki = noteIdx(root), fl = useFlats(ki, false);
+    return [1, 2, 3, 4, 5].map(function (t) { var tr = noteIdx(rows[t].root), dr = spell((tr + 7) % 12, fl); return { rom: rows[t].roman, dom: acc(dr) + '7', tgt: acc(rows[t].root + rows[t].tri), lt: acc(spellDeg(dr, 3, 4)) }; });
+  }
+  function gSecDom() {
+    var root = lnPick(['C', 'G', 'D', 'F']), sec = lnPick(lnSecs(root)), all = lnSecs(root);
+    if (lnR(2)) {
+      return lnMc('En <b>' + acc(root) + ' mayor</b>, ¿cuál es el <b>V7/' + sec.rom + '</b> (el dominante que resuelve en ' + sec.tgt + ')?', sec.dom, all.filter(function (x) { return x !== sec; }).map(function (x) { return x.dom; }).concat([acc(spell((noteIdx(root) + 7) % 12, useFlats(noteIdx(root), false))) + '7']), sec.dom + ' es el V7 de ' + sec.tgt + ': está una 5.ª arriba de ' + sec.tgt.replace(/m$/, '') + ' y su 3.ª (' + sec.lt + ') es la sensible de ' + sec.tgt + '. Resuelve: ' + sec.dom + ' → ' + sec.tgt + '.');
+    }
+    return lnMc('En <b>' + acc(root) + ' mayor</b>, el acorde <b>' + sec.dom + '</b> no es del campo armónico. ¿De qué acorde es el dominante?', sec.rom + ' (' + sec.tgt + ')', all.filter(function (x) { return x !== sec; }).map(function (x) { return x.rom + ' (' + x.tgt + ')'; }), sec.dom + ' es el V7 de ' + sec.tgt + ' (' + sec.rom + '). Trae una nota fuera de la tonalidad (' + sec.lt + ') que empuja hacia ' + sec.tgt + '.');
+  }
+  function gDom7Build() {
+    var root = lnPick(['C', 'G', 'D', 'F', 'A', 'E']), notes = lnChordNotes(root, SEV_T.dom7);
+    return lnBuild('Arma el acorde dominante <b>' + acc(root) + '7</b>: toca sus 4 notas.', notes, false, acc(root) + '7 = ' + notes.map(acc).join(' – ') + '. Su 3.ª (' + acc(notes[1]) + ') y su 7.ª (' + acc(notes[3]) + ') forman el tritono.');
+  }
+  function gTritone() {
+    var root = lnPick(['C', 'G', 'D', 'F', 'A', 'E']), n = lnChordNotes(root, SEV_T.dom7), pairs = [[n[1], n[3]], [n[0], n[2]], [n[0], n[3]], [n[2], n[3]]], right = acc(n[1]) + ' y ' + acc(n[3]);
+    return lnMc('En <b>' + acc(root) + '7</b>, ¿qué dos notas forman el <b>tritono</b> (3 tonos = 6 semitonos), la tensión que pide resolver?', right, pairs.slice(1).map(function (p) { return acc(p[0]) + ' y ' + acc(p[1]); }), 'El tritono de ' + acc(root) + '7 está entre su 3.ª (' + acc(n[1]) + ') y su 7.ª (' + acc(n[3]) + '). Al resolver, la 3.ª sube medio tono y la 7.ª baja medio tono.');
+  }
+  function gIIVI() {
+    var root = lnPick(['C', 'G', 'D', 'F', 'Bb', 'Eb']), ki = noteIdx(root), fl = useFlats(ki, false), nm = function (i, s) { return acc(spell(i % 12, fl)) + s; };
+    var tg = lnPick([[0, 'maj7', 'I'], [5, '', 'IV'], [7, '', 'V']]), ti = (ki + tg[0]) % 12;
+    var right = nm(ti + 2, 'm7') + ' – ' + nm(ti + 7, '7') + ' – ' + nm(ti, tg[1]);
+    var wr = [nm(ti + 2, '7') + ' – ' + nm(ti + 7, 'm7') + ' – ' + nm(ti, tg[1]), nm(ti + 5, 'm7') + ' – ' + nm(ti + 7, '7') + ' – ' + nm(ti, tg[1]), nm(ti + 2, 'm7') + ' – ' + nm(ti + 5, '7') + ' – ' + nm(ti, tg[1]), nm(ti + 2, 'm7') + ' – ' + nm(ti + 7, '7') + ' – ' + nm(ti + 5, tg[1])];
+    return lnMc(tg[0] === 0 ? 'En <b>' + acc(root) + ' mayor</b>, ¿cuál es el <b>ii – V – I</b>?' : 'En <b>' + acc(root) + ' mayor</b>, ¿cuál es el <b>ii – V</b> que lleva al grado <b>' + tg[2] + '</b> (' + nm(ti, '') + ')?', right, wr, 'El ii–V–I de ' + nm(ti, '') + ': ii7 (' + nm(ti + 2, 'm7') + ') – V7 (' + nm(ti + 7, '7') + ') – ' + nm(ti, tg[1] || '') + '. Es el movimiento más usado para llegar a «casa».');
+  }
+  var LN_NP = [
+    ['C4 D4 E4', 'nota de paso', 'Va por grados entre dos notas del acorde (C y E) y no pertenece al acorde.'],
+    ['E4 D4 C4', 'nota de paso', 'Baja por grados entre dos notas del acorde.'],
+    ['G4 F4 E4', 'nota de paso', 'Baja por grados de G a E, pasando por F, que no es del acorde.'],
+    ['E4 F4 E4', 'bordadura (floreo)', 'Sale de una nota del acorde por grado y regresa a la misma.'],
+    ['G4 A4 G4', 'bordadura (floreo)', 'Sale de G, sube un grado y regresa a G.'],
+    ['C5 B4 C5', 'bordadura (floreo)', 'Sale de C, baja un grado y regresa a C.']
+  ];
+  function gNonChord() {
+    var t = lnPick(LN_NP);
+    return lnFig(lnMc('Sobre un acorde de <b>C</b> (C – E – G), la nota <b>del medio</b> de esta figura es una…', t[1], ['nota de paso', 'bordadura (floreo)', 'nota del acorde', 'anticipación'].filter(function (x) { return x !== t[1]; }).concat(['retardo']), t[2]), lnStaff({ items: t[0].split(' ').map(function (n) { return { n: n, d: 'q' }; }), alt: 'Tres notas seguidas' }));
+  }
+  var LN_BO = [['iv', 5, 'm', 'iv (menor)'], ['♭VII', 10, '', '♭VII'], ['♭VI', 8, '', '♭VI'], ['♭III', 3, '', '♭III']];
+  function gBorrow() {
+    var root = lnPick(['C', 'G', 'D', 'F', 'A']), ki = noteIdx(root), t = lnPick(LN_BO), name = acc(spell((ki + t[1]) % 12, true)) + t[2];
+    return lnMc('En <b>' + acc(root) + ' mayor</b>, el acorde <b>' + name + '</b> no es del campo armónico: está «prestado» de la tonalidad menor paralela. ¿Qué grado es?', t[3], LN_BO.filter(function (x) { return x !== t; }).map(function (x) { return x[3]; }).concat(['V']), name + ' es el ' + t[3] + ' prestado de ' + acc(root) + ' menor. Da un color más oscuro y emotivo sin cambiar de tono.');
+  }
+  function gTriSub() {
+    var root = lnPick(['C', 'G', 'D', 'F', 'A', 'E']), ki = noteIdx(root), fl = useFlats(ki, false), v = acc(spell((ki + 7) % 12, fl)) + '7', sub = acc(spell((ki + 1) % 12, true)) + '7';
+    var wr = [acc(spell((ki + 6) % 12, true)) + '7', acc(spell((ki + 5) % 12, fl)) + '7', acc(spell((ki + 3) % 12, true)) + '7', acc(spell((ki + 2) % 12, fl)) + '7'];
+    return lnMc('En <b>' + acc(root) + ' mayor</b>, el V7 es <b>' + v + '</b>. ¿Cuál es su <b>sustituto tritonal</b> (♭II7)?', sub, wr, v + ' y ' + sub + ' comparten el mismo tritono (sus 3.ª y 7.ª se intercambian). ' + sub + ' está un semitono arriba de ' + acc(root) + ' (es el ♭II7). Resuelve igual al I y deja el bajo bajando medio tono.');
+  }
+
+  var LN_ADV = [
+    { id: 'a6', tr: 'arm', lv: 2, t: 'Acordes híbridos', d: 'Em/C, Am/C… cuál es su fundamental',
+      intro: ['Un <b>acorde híbrido</b> se escribe con una diagonal: <b>Em/C</b>. Lo de la <b>izquierda</b> es el acorde que tocan las manos; lo de la <b>derecha</b> es la nota del <b>bajo</b>.', 'Cuando el bajo <b>no</b> es una nota del acorde de arriba, sumas todo y sale un acorde distinto. La <b>fundamental</b> del acorde real es siempre la nota del bajo: Em/C es, en realidad, un <b>Cmaj7</b> (C – E – G – B).', 'Pasa lo mismo con otros: <b>G/C</b> = Cmaj9 sin 3.ª · <b>Am/C</b> = C6 · <b>B♭/C</b> = C9sus4. Y <b>D/C</b> da un sonido lidio (brillante, abierto) porque la ♯4 (F♯) entra en el acorde.', 'Cómo calcularlo: ponte en la nota del bajo, cuenta de ahí hacia arriba cada nota de la tríada y nómbralas por grado (3.ª, 5.ª, 7.ª, 9.ª…).'],
+      fx: function () { return 'Em/C = Cmaj7 · Am/C = C6 · G/C = Cmaj9 (sin 3.ª)'; },
+      fig: function () { return lnStaff({ items: [{ n: 'C3', d: 'w', lab: 'Bajo: C' }].concat([]), clef: 'fa', alt: 'El bajo' }) + '<div class="lncap">Arriba: Em (E – G – B) → juntas: C E G B = Cmaj7</div>'; },
+      demo: [{ l: 'Em solo', m: [64, 67, 71] }, { l: 'Em/C (Cmaj7)', m: [48, 64, 67, 71] }, { l: 'Am/C (C6)', m: [48, 57, 60, 64] }, { l: 'G/C (Cmaj9)', m: [48, 67, 71, 74] }],
+      qs: function () { return lnRep(gHybridReal, 4).concat(lnRep(gHybridRoot, 2), lnRep(gHybridBuild, 2)); } },
+    { id: 'v1', tr: 'avz', lv: 3, t: 'Dominantes y el tritono', d: 'Por qué el V7 pide volver a casa',
+      intro: ['El acorde <b>dominante</b> (V7) es el que más <b>tensión</b> tiene: lleva tríada mayor y 7.ª menor (1 – 3 – 5 – ♭7). En C mayor es G7 (G – B – D – F).', 'Esa tensión viene de dos de sus notas: la <b>3.ª</b> (B) y la <b>7.ª</b> (F) forman un <b>tritono</b>: 3 tonos, 6 semitonos, el intervalo más inestable.', 'El tritono se <b>resuelve</b>: la 3.ª sube medio tono (B → C) y la 7.ª baja medio tono (F → E). Por eso G7 → C suena a llegar a casa.', 'Todo acorde dominante (7) —no solo el V— trae su tritono y quiere resolver una 5.ª abajo (o 4.ª arriba).'],
+      fx: function () { return 'V7 = 1 – 3 – 5 – ♭7 · tritono: 3.ª y 7.ª'; },
+      demo: [{ l: 'G7 (tensión)', m: [43, 59, 62, 65] }, { l: 'G7 → C', ms: [[43, 59, 62, 65], [48, 60, 64, 67]] }],
+      qs: function () { return lnRep(gTritone, 3).concat(lnRep(gDom7Build, 2), lnPool([
+        ['¿Cuántos semitonos tiene un tritono?', '6', ['4', '5', '7'], '3 tonos = 6 semitonos: la mitad exacta de la octava.'],
+        ['En G7 → C, la 7.ª (F) del acorde dominante…', 'baja medio tono, a E', ['sube medio tono', 'se queda igual', 'baja un tono entero'], 'F → E: la 7.ª baja a la 3.ª del acorde de C.'],
+        ['En G7 → C, la 3.ª (B) del dominante…', 'sube medio tono, a C', ['baja medio tono', 'se queda igual', 'sube un tono entero'], 'B → C: la sensible sube a la tónica.'],
+        ['Un acorde dominante resuelve normalmente…', 'una 5.ª abajo (o 4.ª arriba)', ['una 2.ª arriba', 'una 3.ª abajo', 'no resuelve'], 'G7 → C (de G bajas una 5.ª hasta C).']], 3)); } },
+    { id: 'v2', tr: 'avz', lv: 3, t: 'Dominantes secundarias', d: 'V7 de otros grados de la tonalidad',
+      intro: ['Una <b>dominante secundaria</b> es el V7 de <b>otro acorde</b> de la tonalidad (no del I). Se escribe <b>V7/ii</b>, <b>V7/V</b>, <b>V7/vi</b>… y se lee «el dominante del ii».', 'Para formarla: toma el acorde al que quieres llegar, sube una 5.ª y hazla dominante (7). En C: <b>A7</b> es el V7/ii (resuelve a Dm) · <b>D7</b> es el V7/V (resuelve a G) · <b>E7</b> es el V7/vi (resuelve a Am) · <b>C7</b> es el V7/IV (resuelve a F).', 'Cada una trae <b>una nota fuera de la tonalidad</b> (la 3.ª del dominante es la sensible del acorde al que va), y eso le da color y dirección a la progresión.', 'Ejemplo en alabanza: C – <b>E7</b> – Am – F: el E7 «empuja» al Am.'],
+      fx: function () { return 'En C: V7/ii = A7 · V7/V = D7 · V7/vi = E7 · V7/IV = C7'; },
+      demo: [{ l: 'C → E7 → Am', ms: [[48, 64, 67, 72], [40, 64, 68, 71], [45, 64, 69, 72]] }, { l: 'C → D7 → G', ms: [[48, 64, 67, 72], [50, 66, 69, 72], [55, 67, 71, 74]] }],
+      qs: function () { return lnRep(gSecDom, 6).concat(lnPool([
+        ['Una dominante secundaria es…', 'el V7 de un acorde que no es el I', ['el V7 del I', 'un acorde menor', 'un acorde disminuido'], 'V7/V, V7/vi… cada una resuelve en el acorde al que «apunta».'],
+        ['¿Qué trae toda dominante secundaria que no está en la tonalidad?', 'una nota alterada (la sensible del acorde al que va)', ['ninguna nota nueva', 'un cambio de compás', 'un cambio de tempo'], 'Por eso suena «colorida» y con dirección.']], 2)); } },
+    { id: 'v3', tr: 'avz', lv: 3, t: 'El ii – V – I', d: 'La cadencia que más se usa para llegar a casa',
+      intro: ['El <b>ii – V – I</b> es la progresión más importante de la armonía: <b>ii7</b> (subdominante) → <b>V7</b> (dominante) → <b>Imaj7</b> (tónica). En C: <b>Dm7 – G7 – Cmaj7</b>.', 'El bajo hace un círculo de 5.as: D → G → C. Cada acorde es el dominante «de segundo grado» del siguiente.', 'También puedes hacer un <b>ii – V secundario</b> para llegar a cualquier otro grado: ii–V hacia el V (G) en C es <b>Am7 – D7</b>.', 'Sirve para modular: un ii–V del tono nuevo te lleva ahí con naturalidad.'],
+      fx: function () { return 'ii7 – V7 – Imaj7 · en C: Dm7 – G7 – Cmaj7'; },
+      demo: [{ l: 'Dm7 – G7 – Cmaj7', ms: [[50, 60, 65, 69], [43, 59, 62, 65], [48, 59, 64, 67]] }, { l: 'Am7 – D7 – G', ms: [[45, 60, 64, 67], [50, 60, 66, 69], [43, 59, 62, 67]] }],
+      qs: function () { return lnRep(gIIVI, 6).concat(lnPool([
+        ['En el ii – V – I, el segundo acorde es…', 'el dominante (V7)', ['la tónica', 'la subdominante', 'el vi'], 'ii (subdominante) → V (dominante) → I (tónica).'],
+        ['El bajo en un ii – V – I se mueve…', 'por 5.as descendentes', ['por semitonos', 'siempre en la misma nota', 'por 3.as ascendentes'], 'D → G → C.']], 2)); } },
+    { id: 'v4', tr: 'avz', lv: 3, t: 'Notas de paso y notas ajenas', d: 'Notas que no son del acorde y cómo adornan la melodía',
+      intro: ['No todas las notas de una melodía son del acorde. Las que no lo son se llaman <b>notas ajenas</b> y dan movimiento.', '<b>Nota de paso</b>: va por grados entre dos notas del acorde (C – <b>D</b> – E). <b>Bordadura (floreo)</b>: sale de una nota, va a un grado vecino y regresa (E – <b>F</b> – E).', '<b>Retardo (suspensión)</b>: una nota del acorde anterior se queda y choca antes de resolver por grado (por ejemplo F sobre un acorde de C, que resuelve a E). <b>Anticipación</b>: llega antes de su acorde. <b>Apoyatura</b>: cae en tiempo fuerte y luego se resuelve por grado. <b>Escapada</b>: sale por grado y salta en dirección contraria.', 'Truco al improvisar: las notas ajenas van en tiempos <b>débiles</b>; las notas del acorde, en los fuertes y al terminar la frase.'],
+      fx: function () { return 'Paso: C – D – E · Bordadura: E – F – E'; },
+      fig: function () { return lnStaff({ items: [{ n: 'C4', d: 'q' }, { n: 'D4', d: 'q', lab: 'paso' }, { n: 'E4', d: 'q' }, { bar: 1 }, { n: 'E4', d: 'q' }, { n: 'F4', d: 'q', lab: 'bordadura' }, { n: 'E4', d: 'q' }] }); },
+      qs: function () { return lnRep(gNonChord, 4).concat(lnPool([
+        ['Una nota ajena que llega por grado y se resuelve en el acorde siguiente, pero cae en tiempo fuerte, se llama…', 'apoyatura', ['nota de paso', 'bordadura', 'anticipación'], 'La apoyatura «se apoya» en tiempo fuerte y resuelve por grado.'],
+        ['Una nota del acorde anterior que se queda sonando y choca antes de resolver es un…', 'retardo (suspensión)', ['floreo', 'paso', 'tritono'], 'Retardo: tensión que se suelta al resolver.'],
+        ['La nota que llega antes de que cambie el acorde se llama…', 'anticipación', ['retardo', 'bordadura', 'paso'], 'Anticipa la nota del acorde que viene.'],
+        ['Las notas ajenas conviene ponerlas en tiempos…', 'débiles', ['fuertes', 'ninguno', 'solo al final'], 'Los tiempos fuertes son para notas del acorde.']], 4)); } },
+    { id: 'v5', tr: 'avz', lv: 3, t: 'Acordes prestados', d: 'Intercambio modal: tomar acordes del tono menor',
+      intro: ['Un <b>acorde prestado</b> viene de la tonalidad <b>menor paralela</b> (la que tiene la misma tónica): en C mayor se «prestan» acordes de C menor.', 'Los más usados: <b>iv</b> (Fm en C): sonido de «amén» agridulce · <b>♭VII</b> (B♭): rock, gospel, victoria · <b>♭VI</b> (A♭): épico y emotivo · <b>♭III</b> (E♭): oscuro y poderoso.', 'Típico en alabanza: <b>I – IV – iv – I</b> (el IV mayor que se vuelve menor) o <b>I – ♭VII – IV</b> (sonido mixolidio).', 'Se escriben con ♭ delante del número romano y cambian el color sin cambiar de tono.'],
+      fx: function () { return 'En C: iv = Fm · ♭VII = B♭ · ♭VI = A♭ · ♭III = E♭'; },
+      demo: [{ l: 'C → F → Fm → C', ms: [[48, 64, 67, 72], [53, 65, 69, 72], [53, 65, 68, 72], [48, 64, 67, 72]] }, { l: 'C → B♭ → F', ms: [[48, 64, 67, 72], [46, 62, 65, 70], [53, 65, 69, 72]] }],
+      qs: function () { return lnRep(gBorrow, 6).concat(lnPool([
+        ['Un acorde prestado se toma de…', 'la tonalidad paralela (mayor ↔ menor)', ['otro instrumento', 'un tono vecino al azar', 'la escala cromática'], 'Misma tónica, otro modo.'],
+        ['El iv de C mayor (Fm) suena…', 'agridulce, como un «amén» triste', ['alegre y brillante', 'tenso como un dominante', 'sin color'], 'Muy usado al final del canto o en la cadencia.']], 2)); } },
+    { id: 'v6', tr: 'avz', lv: 3, t: 'Sustitución tritonal', d: 'Cambiar el V7 por el ♭II7',
+      intro: ['El V7 y el <b>♭II7</b> comparten el mismo tritono (su 3.ª y su 7.ª se intercambian). Por eso se pueden <b>sustituir</b>.', 'En C: <b>G7</b> (B y F) puede cambiarse por <b>D♭7</b> (F y C♭=B). Ambos resuelven al I: G7 → C o D♭7 → C.', 'El bajo ahora baja por semitonos (D♭ → C) en lugar de saltar una 5.ª: suena más suave y jazzístico.', 'Ejemplo: Dm7 – <b>D♭7</b> – Cmaj7 (en vez de Dm7 – G7 – Cmaj7).'],
+      fx: function () { return 'G7 ⇄ D♭7 (mismo tritono: B – F)'; },
+      demo: [{ l: 'Dm7 – G7 – C', ms: [[50, 60, 65, 69], [43, 59, 62, 65], [48, 59, 64, 67]] }, { l: 'Dm7 – D♭7 – C', ms: [[50, 60, 65, 69], [49, 59, 63, 65], [48, 59, 64, 67]] }],
+      qs: function () { return lnRep(gTriSub, 5).concat(lnPool([
+        ['Dos dominantes que se pueden sustituir entre sí tienen en común…', 'el mismo tritono', ['la misma 5.ª', 'la misma raíz', 'ninguna nota'], 'Sus 3.ª y 7.ª se intercambian.'],
+        ['Con la sustitución tritonal el bajo, al resolver, baja…', 'medio tono', ['una 5.ª', 'una 3.ª', 'una octava'], 'D♭ → C.'],
+        ['El sustituto tritonal del V7 se llama…', '♭II7', ['♭VII', 'iv', 'vi7'], 'Está un semitono arriba de la tónica.']], 3)); } }
+  ];
+  LN_L = LN_L.concat(LN_ADV);
   /* --- progreso y pantallas --- */
+  // respaldo del avance para pasarlo a otro teléfono: un texto que se manda por WhatsApp y se pega allá (se unen los avances, nunca se pierde el mejor)
+  function lnBackup() { return 'APRENDE1:' + b64(JSON.stringify({ d: state.learn.done, t: (state.learn.days || []).slice(-120) })); }
+  function sheetLnBackup() {
+    var S = lnSum();
+    var b = sheet('<h2>Respaldo de tu <i>avance</i></h2><p class="mut" style="font-size:14px;margin:0 0 12px">Tu avance se guarda solo en este teléfono. Para tenerlo en otro (o por si borras los datos), copia el respaldo, mándalo por WhatsApp y pégalo allá.</p>' +
+      '<button class="btn" style="width:100%" data-lbk="copy"' + (S.done ? '' : ' disabled') + '>' + (S.done ? 'Copiar mi avance (' + S.done + (S.done === 1 ? ' lección' : ' lecciones') + ', ' + S.stars + ' ★)' : 'Todavía no hay avance que respaldar') + '</button>' +
+      '<div class="lbl" style="margin-top:20px">Restaurar un respaldo</div><textarea id="lbtxt" class="ta" rows="4" placeholder="Pega aquí el respaldo (empieza con APRENDE1:)"></textarea>' +
+      '<button class="btn ghost" style="width:100%;margin-top:10px" data-lbk="paste">Restaurar</button><button class="btn ghost close" data-close>Cerrar</button>');
+    b.addEventListener('click', function (e) {
+      var t = e.target; if (!t.getAttribute) return;
+      if (t.hasAttribute('data-close')) { b.remove(); return; }
+      var a = t.getAttribute('data-lbk');
+      if (a === 'copy') {
+        var txt = lnBackup();
+        if (navigator.share) navigator.share({ text: txt }).catch(function () {});
+        else copyText(txt, 'Respaldo copiado');
+      } else if (a === 'paste') {
+        var raw = ($('#lbtxt', b).value || '').trim(), m = /APRENDE1:([A-Za-z0-9_-]+)/.exec(raw), o = null;
+        try { o = m ? JSON.parse(unb64(m[1])) : null; } catch (er) {}
+        if (!o || !o.d || typeof o.d !== 'object') { toast('No reconozco ese respaldo. Pégalo completo.'); return; }
+        var n = 0;
+        Object.keys(o.d).forEach(function (k) { var v = +o.d[k]; if (lnFind(k) && v > 0 && v <= 100 && v > lnBest(k)) { state.learn.done[k] = Math.round(v); n++; } });
+        var days = state.learn.days || (state.learn.days = []);
+        (o.t || []).forEach(function (d) { if (/^\d{4}-\d{2}-\d{2}$/.test(d) && days.indexOf(d) < 0) days.push(d); });
+        days.sort(); if (days.length > 120) days.splice(0, days.length - 120);
+        LS.set('learn', state.learn); b.remove(); keepScroll(render);
+        toast(n ? 'Avance restaurado (' + n + (n === 1 ? ' lección' : ' lecciones') + ' mejoradas)' : 'Ya tenías ese avance o uno mejor');
+      }
+    });
+  }
   function lnFind(id) { return LN_L.filter(function (l) { return l.id === id; })[0] || null; }
   function lnBest(id) { return state.learn.done[id] || 0; }
   function lnStars(p) { return p >= 100 ? 3 : p >= 80 ? 2 : p >= 60 ? 1 : 0; }
@@ -1686,11 +1887,11 @@
   // la lección que sigue: primero lo básico de teoría y de tu instrumento, luego lo intermedio, luego lo avanzado
   function lnSuggest() {
     var mine = lnMine(), order = [], lv;
-    for (lv = 1; lv <= 3; lv++) order = order.concat(LN_L.filter(function (l) { return l.lv === lv && l.tr === 'teo'; }), LN_L.filter(function (l) { return l.lv === lv && l.tr === 'par'; }), LN_L.filter(function (l) { return l.lv === lv && l.tr === mine; }));
+    for (lv = 1; lv <= 3; lv++) order = order.concat(LN_L.filter(function (l) { return l.lv === lv && l.tr === 'teo'; }), LN_L.filter(function (l) { return l.lv === lv && l.tr === 'par'; }), LN_L.filter(function (l) { return l.lv === lv && l.tr === mine; }), LN_L.filter(function (l) { return l.lv === lv && l.tr === 'avz'; }));
     return order.filter(function (l) { return !lnStars(lnBest(l.id)); })[0] || null;
   }
   function lnPlay(d) {
-    if (d.m) playChordSeq([d.m], 1.8); else playSeq(d.r, d.s);
+    if (d.ms) playChordSeq(d.ms, 1.2); else if (d.m) playChordSeq([d.m], 1.8); else playSeq(d.r, d.s);
   }
   function lnResetQ(q) { q.sel = -1; q.fb = false; q.ok = false; q.tap = []; q.err = 0; q.bad = -1; }
   function lnFinish(q, L) {
@@ -1726,7 +1927,7 @@
 
   function lnHome() {
     var S = lnSum(), mine = lnMine(), st = lnStreak(), nx = lnSuggest();
-    var h = '<div class="bar"><div class="wrap"><button class="back" data-act="home">← Cancionero</button><span class="barr"></span></div></div>';
+    var h = '<div class="bar"><div class="wrap"><button class="back" data-act="home">← Himnario</button><span class="barr"></span></div></div>';
     h += '<div class="wrap song"><div class="eyebrow">Aprender</div><h1>Lecciones de <i>música</i></h1><p class="sub">Lecciones cortas con práctica, desde lo básico hasta lo avanzado: teoría para todos y lo que necesita tu instrumento. Tu avance se guarda en este dispositivo.</p>';
     h += '<div class="lnstat"><div><b class="serif">' + lnRank(S.done) + '</b><small>Tu nivel</small></div><div><b class="serif">' + S.done + ' / ' + S.total + '</b><small>Lecciones</small></div><div><b class="serif">' + S.stars + ' ★</b><small>Estrellas</small></div><div><b class="serif">' + st + '</b><small>' + (st === 1 ? 'día seguido' : 'días seguidos') + '</small></div></div>';
     h += '<div class="lnpb"><i style="width:' + Math.round(S.done * 100 / S.total) + '%"></i></div>';
@@ -1742,15 +1943,18 @@
       });
       h += '</div>';
     });
-    return h + '<p class="cap" style="margin-top:18px">Cada lección tiene una explicación corta y 8 preguntas. Con 60 % ganas 1 estrella, con 80 % dos y con 100 % tres. Puedes repetirlas las veces que quieras.</p></div>';
+    return h + '<p class="cap" style="margin-top:18px">Cada lección tiene una explicación corta y 8 preguntas. Con 60 % ganas 1 estrella, con 80 % dos y con 100 % tres. Puedes repetirlas las veces que quieras.</p><div class="lbtns"><button class="btn ghost" data-act="ln-respaldo">Respaldo · pasar mi avance a otro teléfono</button></div></div>';
   }
   function lnLesson(L) {
     var q = state.lq, tr = LN_TRACKS.filter(function (x) { return x[0] === L.tr; })[0];
-    var h = '<div class="bar"><div class="wrap"><button class="back" data-act="aprende">← Lecciones</button><span class="barr"></span></div></div><div class="wrap song lnl">';
+    // el botón de atrás va un paso atrás: en la práctica regresa a la explicación; en la explicación y el resultado, a la lista de lecciones
+    var back = q.stage === 'quiz' ? '<button class="back" data-ln="intro">← Atrás</button>' : '<button class="back" data-act="aprende">← Lecciones</button>';
+    var h = '<div class="bar"><div class="wrap">' + back + '<span class="barr"></span></div></div><div class="wrap song lnl">';
     if (q.stage === 'intro') {
+      var intro = typeof L.intro === 'function' ? L.intro() : L.intro, fx = typeof L.fx === 'function' ? L.fx() : L.fx;
       h += '<div class="eyebrow">' + esc(tr[1]) + ' · ' + LN_LV[L.lv] + '</div><h1>' + esc(L.t) + '</h1>';
-      L.intro.forEach(function (p, i) { h += '<p class="lnp">' + p + '</p>'; if (i === 1 && L.fx) h += '<div class="lnfx serif">' + L.fx + '</div>'; });
-      if (L.intro.length < 2 && L.fx) h += '<div class="lnfx serif">' + L.fx + '</div>';
+      intro.forEach(function (p, i) { h += '<p class="lnp">' + p + '</p>'; if (i === 1 && fx) h += '<div class="lnfx serif">' + fx + '</div>'; });
+      if (intro.length < 2 && fx) h += '<div class="lnfx serif">' + fx + '</div>';
       if (L.fig) h += '<div class="lnfig">' + L.fig() + '</div>';
       if (L.demo && L.demo.length) h += '<div class="lbl">Escúchalo</div><div class="lndemo">' + L.demo.map(function (d, i) { return '<button class="chip big" data-ln="demo:' + i + '">▶︎ ' + esc(d.l) + '</button>'; }).join('') + '</div>';
       var b = lnBest(L.id);
@@ -1939,7 +2143,7 @@
   }
   function viewDrum(s) {
     if (state.pres) return viewDrumLive(s);
-    var rr = route(), org = state.origin || '', bk = /^#\/c\//.test(org) ? '' : org, bkLbl = bk === '#/lista' || (!bk && rr.lst) ? 'Lista del domingo' : /^#\/(g|h|x)\//.test(bk) || (!bk && rr.vl) ? 'Lista' : 'Cancionero';
+    var rr = route(), org = state.origin || '', bk = /^#\/c\//.test(org) ? '' : org, bkLbl = bk === '#/lista' || (!bk && rr.lst) ? 'Lista del domingo' : /^#\/(g|h|x)\//.test(bk) || (!bk && rr.vl) ? 'Lista' : 'Himnario';
     var d = drumRec(s.id) || { steps: drumParts(s), nota: '', bpm: '' }, all = DRUM_R.concat(state.drumx);
     var h = '<div class="bar"><div class="wrap"><button class="back" data-act="volver">← ' + bkLbl + '</button><span class="barr"><button class="bartxt" data-act="ajustes-canto" title="Tamaño y tema">Aa</button></span></div></div>';
     h += '<div class="wrap song drum"><div class="eyebrow">Batería</div><h1>' + esc(s.titulo) + '</h1>';
@@ -1980,7 +2184,7 @@
     var base = parseKey(s.tonos && s.tonos[0]);
     var kn = VI ? keyTxt(kStart(s, shift)) : keyName(ctx.tonic, base.minor, ctx);   // vientos: el tono se dice en sonido real (concierto); abajo se ve cómo se lee en cada instrumento
     var inList = state.list.indexOf(s.id) >= 0;
-    var org = state.origin || '', bk = /^#\/c\//.test(org) ? '' : org, bkLbl = bk === '#/lista' || (!bk && rr.lst) ? 'Lista del domingo' : /^#\/(g|h|x)\//.test(bk) || (!bk && rr.vl) ? 'Lista' : 'Cancionero';
+    var org = state.origin || '', bk = /^#\/c\//.test(org) ? '' : org, bkLbl = bk === '#/lista' || (!bk && rr.lst) ? 'Lista del domingo' : /^#\/(g|h|x)\//.test(bk) || (!bk && rr.vl) ? 'Lista' : 'Himnario';
     var h = '<div class="bar"><div class="wrap"><button class="back" data-act="volver">← ' + bkLbl + '</button><span class="barr"><button class="bartxt" data-act="ajustes-canto" title="Texto, modo y escenario">Aa</button><button class="iconbtn" data-act="star" aria-label="Lista del domingo" title="Agregar a la lista del domingo (S)">' + (inList ? '★︎' : '☆︎') + '</button></div></div>';
     h += '<div class="wrap song"><h1>' + esc(s.titulo) + '</h1>';
     var vz = state.voz[s.id] || {};
@@ -2003,7 +2207,7 @@
     if (s.encabezado && s.encabezado.length) h += '<div class="notes">' + s.encabezado.map(function (l) { return '<div>' + esc(tx(l, ctx)) + '</div>'; }).join('') + '</div>';
 
     var cur = ctx;
-    h += VI ? '<p class="ckhint mut">Notas para ' + esc(VINST[state.inst].n.toLowerCase()) + ' (' + esc(VINST[state.inst].t) + '). Con − y + subes o bajas el tono. Cada línea de notas va sobre la letra, en el lugar donde entra.' + (voxOn && state.vox > 1 ? ' <b>' + state.vox + '.ª voz:</b> cada nota es la ' + (state.vox === 2 ? 'tercera' : 'quinta') + ' de arriba dentro del tono del canto (revísala de oído).' + (state.vox === 3 ? ' Las notas con punteado tienen quinta disminuida: tócalas para cambiarlas a quinta justa (o usa «Quinta» para todas).' : '') : '') + '</p>' : '<p class="ckhint mut">Toca un acorde para ver cómo tocarlo en el piano.</p>';
+    h += VI ? '<p class="ckhint mut">Notas para ' + esc(VINST[state.inst].n.toLowerCase()) + ' (' + esc(VINST[state.inst].t) + '). Con − y + subes o bajas el tono. Cada línea de notas va sobre la letra, en el lugar donde entra.' + (voxOn && state.vox > 1 ? ' <b>' + state.vox + '.ª voz:</b> cada nota es la ' + (state.vox === 2 ? 'tercera' : 'quinta') + ' de arriba dentro del tono del canto (revísala de oído).' + (state.vox === 3 ? ' Las notas con punteado tienen quinta disminuida: tócalas para cambiarlas a quinta justa (o usa «Quinta» para todas).' : '') : '') + '</p>' : '<p class="ckhint mut">Toca un acorde para ver cómo tocarlo en tu instrumento.</p>';
     h += '<div class="songbody">';
     var vk = { tonic: ctx.tonic, minor: ctx.minor, flats: ctx.flats }, bi = 0;   // vientos: tono (escrito) de la parte que se está leyendo, para armar la 2.ª y 3.ª voz
     s.cuerpo.forEach(function (b) {
@@ -2256,7 +2460,7 @@
       '<span class="mini"><button data-mv="' + id + ':-1" aria-label="Subir"' + (first ? ' disabled' : '') + '>↑︎</button><button data-mv="' + id + ':1" aria-label="Bajar"' + (last ? ' disabled' : '') + '>↓︎</button><button data-rm="' + id + '" aria-label="Quitar">✕︎</button></span></div>';
   }
   function viewArmar() {
-    var h = '<div class="bar"><div class="wrap"><button class="back" data-act="home">← Cancionero</button><span class="barr"><button class="bartxt" data-act="lista">Ver lista</button></span></div></div>';
+    var h = '<div class="bar"><div class="wrap"><button class="back" data-act="home">← Himnario</button><span class="barr"><button class="bartxt" data-act="lista">Ver lista</button></span></div></div>';
     h += '<div class="wrap song"><div class="eyebrow">Lista del domingo</div><h1>Armar la <i>lista</i></h1>';
     h += '<p class="sub">Elige la fecha y agrega los cantos de cada parte, uno por uno.</p>';
     h += '<div class="ldate"><label for="ldate">Fecha</label><input id="ldate" type="date" value="' + esc(curDate()) + '"></div>';
@@ -2300,8 +2504,8 @@
 
   /* --- botón «?»: explica la pantalla o la pestaña que se está viendo, para no llenar de texto cada página --- */
   var HELP = {
-    inicio: ['Cancionero', 'Aquí están todos los cantos con letra y acordes.', ['Escribe en el buscador para encontrar un canto por nombre.', 'Todos, Alabanza, Adoración y Lista filtran los cantos.', '«Armar la lista» prepara la lista del domingo: fecha, cantos y orden.', '☰ Menú abre las listas, el metrónomo, los recursos y el círculo de quintas.', 'Toca un canto para abrirlo. En la vista Lista, toca ★ para quitarlo.']],
-    cancion: ['Dentro de un canto', 'La letra con acordes, lista para tocar.', ['− y + suben o bajan medio tono. Si abriste el canto desde la lista del domingo, el tono se guarda ahí; en el cancionero es temporal.', 'Toca un acorde para ver sus notas y cómo tocarlo en el piano.', '«Voz» guarda el tono de hombre y el de mujer.', 'Entrar: cómo pasar de este canto al siguiente.', 'Escalas y Progresión: abren una cinta delgada abajo, con las notas o los acordes del tono, sin tapar la letra.', 'Círculo: el círculo de quintas.', 'Tempo es el metrónomo. Notas cambia los acordes entre letras y números.', 'Recursos: acordes, escalas, jazz, círculo, tempo y entrar, en un panel.', 'En vivo: letra grande, pantalla encendida y el siguiente canto de la lista.', 'Aa: tamaño del texto y modo claro u oscuro.']],
+    inicio: ['Himnario', 'Aquí están todos los cantos con letra y acordes.', ['Escribe en el buscador para encontrar un canto por su nombre o por una frase de su letra.', 'La lista empieza vacía: elige Alabanza, Adoración o Lista, y un tono (la nota y Mayor o Menor), o escribe una palabra. Con «Todos» ves el himnario completo.', '«Armar la lista» prepara la lista del domingo: fecha, cantos y orden.', '☰ Menú abre las listas, el metrónomo, los recursos y el círculo de quintas.', 'Toca un canto para abrirlo. En la vista Lista, toca ★ para quitarlo.']],
+    cancion: ['Dentro de un canto', 'La letra con acordes, lista para tocar.', ['− y + suben o bajan medio tono. Si abriste el canto desde la lista del domingo, el tono se guarda ahí; en el himnario es temporal.', 'Toca un acorde para ver sus notas y cómo tocarlo en piano, guitarra, bajo, sax tenor o trompeta.', '«Voz» guarda el tono de hombre y el de mujer.', 'Entrar: cómo pasar de este canto al siguiente.', 'Escalas y Progresión: abren una cinta delgada abajo, con las notas o los acordes del tono, sin tapar la letra.', 'Círculo: el círculo de quintas.', 'Tempo es el metrónomo. Notas cambia los acordes entre letras y números.', 'Recursos: acordes, escalas, jazz, círculo, tempo y entrar, en un panel.', 'En vivo: letra grande, pantalla encendida y el siguiente canto de la lista.', 'Aa: tamaño del texto y modo claro u oscuro.']],
     vivo: ['Modo en vivo', 'Pensado para tocar sin salir de la pantalla.', ['El botón grande «Siguiente» pasa al canto que sigue; Anterior regresa.', 'Con teclado o pedal: flechas y espacio bajan la página y, al llegar al final, pasan de canto. Las teclas [ y ] cambian de canto.', '«Buscar canto» salta a cualquier canto de la lista.', 'Abajo están − y + (tono), Tempo, Notas y Recursos.', 'La fila de arriba tiene Entrar, Escalas, Progresión y Círculo.', '✕ Salir regresa al canto normal.']],
     lista: ['Lista del domingo', 'Los cantos de este domingo, en orden.', ['Van por parte: alabanza, adoración y ofrendas.', 'Entre cada dos cantos, «Cambio de tono» ayuda a pasar de uno al otro.', '«Presentar la lista» abre el modo en vivo.', '⤴ comparte la lista y «Guardar en listas anteriores» la archiva.', '«Armar lista» es para agregar cantos uno por uno.']],
     practica: ['Práctica', 'Un lugar para practicar e improvisar en cualquier tono.', ['Elige el tono arriba y enciende el pad: suena una nota larga y suave de fondo. Puedes cambiar su volumen y su tipo (Base, Acorde o Suave).', 'Progresiones: elige una y toca «Tocar en bucle». Cada acorde dura 4 tiempos, el pad cambia solo y ves el acorde que suena, sus notas y la escala que va con él.', 'Escalas y Modos: las del tono que elegiste, con ▶ para escucharlas.', 'Vientos: elige trompeta B♭ o sax alto E♭ y te muestra el tono, las notas de cada acorde y la escala ya transpuestos, más ideas de figuras.', 'Círculo y Consejos: apoyo para decidir hacia dónde moverte y cómo practicar.', 'Al salir de esta pantalla el pad se apaga solo.']],
@@ -2319,7 +2523,7 @@
     'tab-tempo': ['Tempo', 'El metrónomo del canto.', ['Cambia el tempo con − y +. TAP lo marca al golpear.', 'Puedes guardar el tempo para este canto.']],
     'tab-pasar': ['Entrar', 'Cómo pasar de un canto a otro sin que se note.', ['«Al siguiente»: desde donde termina este canto hasta donde empieza el que sigue.', '«Desde el anterior»: lo contrario.', '«A otro tono»: tú eliges el tono de llegada.', 'La progresión recomendada es la primera. ▶ Escuchar la toca.', 'Los tonos de arriba cambian el tono del canto que entra.']],
     'cinta-escalas': ['Cinta de escalas', EXP_P('escalas'), ['Muestra las notas de la escala en el tono actual del canto y se mueve si cambias el tono.', 'Elige otra escala con las opciones de abajo y ▶ la toca.']],
-    'cinta-nuevo': ['Cinta de progresiones', EXP_P('nuevo'), ['Elige una progresión y toca los acordes en ese orden, un acorde por compás.', '«Tu ejemplo» es la del equipo y «La fácil» usa el 1, el 4 y el 5.', '▶ la toca, 4 tiempos por acorde.']]
+    'cinta-nuevo': ['Cinta de progresiones', EXP_P('nuevo'), ['Elige una progresión y toca los acordes en ese orden, un acorde por compás.', '«Común» es la que siempre tocamos y «La fácil» alterna solo el 4 y el 5.', '▶ la toca, 4 tiempos por acorde.']]
   };
   function EXP_P(k) { return EXP[k] ? EXP[k][1] : ''; }
   if (VI) {
@@ -2370,7 +2574,7 @@
   }
 
   /* --- Práctica: pad de fondo, progresiones en bucle, escalas, modos, círculo y guía para vientos --- */
-  var PR = state.prac = { idx: 7, minor: false, tab: 'prog', pad: 'acorde', vol: 0.6, inst: 'C', bpm: 70, prog: 0, click: true, on: false };
+  var PR = state.prac = { idx: 7, minor: false, tab: 'prog', pad: 'acorde', vol: 0.6, inst: 'C', bpm: 70, prog: 0, click: true, on: false, dur: 'p' };
   var INST = { C: { n: 'Concierto (C)', off: 0 }, Bb: { n: 'Trompeta B♭', off: 2 }, Eb: { n: 'Sax alto E♭', off: 9 } };
   // vientos: la pestaña «Vientos» de Práctica abre ya en el instrumento elegido
   function syncPrInst() { if (VI) PR.inst = ({ alto: 'Eb', tenor: 'Bb', soprano: 'Bb', trompeta: 'Bb' })[state.inst] || 'C'; }
@@ -2423,22 +2627,26 @@
     (minor ? PROG_G_MIN : PROG_G_MAJ).forEach(function (p) {
       var ch = p[0].map(function (d) { var r = rows[d - 1], v = minor && d === 5; return { n: v ? r.root : r.root + r.tri, r: r.root, tri: v ? '' : r.tri, rom: v ? 'V' : r.roman, deg: d - 1, bass: null }; });
       var rom = ch.map(function (c) { return c.rom; }).join(' – ');
-      if (!out.some(function (o) { return o.rom === rom; })) out.push({ rom: rom, tag: '', ch: ch, grp: 'comun' });
+      if (!out.some(function (o) { return o.rom === rom || o.rom.replace(/ ×2/g, '') === rom; })) out.push({ rom: rom, tag: '', ch: ch, grp: 'comun' });
     });
     return out;
   }
   function pracCur() { var l = pracList(); return l[Math.min(PR.prog, l.length - 1)]; }
+  // cuánto dura cada acorde: lo que marca la progresión (algunos llevan 2 compases) o fijo en 4 u 8 tiempos
+  var plLeft = 0, plPadWas = false;
+  function plBeats(c) { return PR.dur === 'p' ? 4 * (c.bars || 1) : +PR.dur; }
   function plTick() {
     var p = pracCur(), b = plBeat % 4;
-    if (b === 0) { plIdx = (plIdx + 1) % p.ch.length; var c = p.ch[plIdx]; padSet(noteIdx(c.r), c.tri === 'm' || c.tri === 'dim', c.bass ? noteIdx(c.bass) : null); PR.on = true; }
+    if (plLeft <= 0) { plIdx = (plIdx + 1) % p.ch.length; var c = p.ch[plIdx]; padSet(noteIdx(c.r), c.tri === 'm' || c.tri === 'dim', c.bass ? noteIdx(c.bass) : null); PR.on = true; plLeft = plBeats(c); }
     if (PR.click) plClick(b === 0);
-    plBeat++; plUi();
+    plLeft--; plBeat++; plUi();
   }
-  function plStart() { plStop(true); plBeat = 0; plIdx = -1; plTick(); plTimer = setInterval(plTick, 60000 / PR.bpm); }
+  function plStart() { var was = plTimer ? plPadWas : PR.on; plStop(true); plPadWas = was; plBeat = 0; plIdx = -1; plLeft = 0; plTick(); plTimer = setInterval(plTick, 60000 / PR.bpm); }
+  // al detener el bucle, el pad vuelve a como estaba: si no estaba encendido antes, se apaga con él
   function plStop(silent) {
     if (plTimer) { clearInterval(plTimer); plTimer = null; }
-    plIdx = -1; plBeat = 0;
-    if (!silent && PR.on) padSet(PR.idx, PR.minor);
+    plIdx = -1; plBeat = 0; plLeft = 0;
+    if (!silent && PR.on) { if (plPadWas) padSet(PR.idx, PR.minor); else { padFade(); PR.on = false; } }
     plUi();
   }
   function pracLeave() { if (plTimer || padCur || PR.on) { plStop(true); padFade(); PR.on = false; } }
@@ -2477,6 +2685,7 @@
     else if (k === 'loop') { if (plTimer) plStop(); else plStart(); }
     else if (k === 'bpm') { PR.bpm = Math.max(40, Math.min(140, PR.bpm + (+v))); if (plTimer) { clearInterval(plTimer); plTimer = setInterval(plTick, 60000 / PR.bpm); } }
     else if (k === 'click') PR.click = !PR.click;
+    else if (k === 'dur') PR.dur = v === 'p' ? 'p' : +v;
     state.ck = { k: ckPos(PR.idx, PR.minor), minor: PR.minor };
     keepScroll(function () {});
   }
@@ -2485,7 +2694,7 @@
   var PRAC_TIPS = ['Empieza solo con el pad: escucha el tono antes de tocar.', 'Toca primero la pentatónica. Si dudas, quédate en las notas del acorde que suena.', 'Notas largas y silencios: improvisar no es llenar de notas.', 'Repite una frase corta y varíala: mismo ritmo, otra nota.', 'Cierra cada frase en una nota del acorde (la 1, la 3 o la 5).', 'Practica lento, entre 60 y 72 BPM, y sube poco a poco.', 'Canta lo que vas a tocar antes de tocarlo.', 'Al cambiar de acorde, mueve la nota lo mínimo hacia la nota más cercana del acorde nuevo.', 'Escucha el bajo: la nota después de «/» marca hacia dónde va la progresión.', 'En grupo: uno improvisa a la vez; los demás sostienen y dejan espacio.'];
   var PRAC_FIG = ['Notas largas: sostén la 3ª o la 5ª del acorde durante todo el compás.', 'Arpegio: toca 1 – 3 – 5 subiendo, una nota por tiempo.', 'Frase corta: 2 o 3 notas, descansa, y repítela en el acorde siguiente.', 'Aproximación: llega a una nota del acorde desde medio tono arriba o abajo.', 'Eco: repite lo que tocó el piano o la guitarra, una octava arriba.'];
   function viewPractica() {
-    var root = pracRoot(), minor = PR.minor, h = '<div class="bar"><div class="wrap"><button class="back" data-act="home">← Cancionero</button><span class="barr"></span></div></div>';
+    var root = pracRoot(), minor = PR.minor, h = '<div class="bar"><div class="wrap"><button class="back" data-act="home">← Himnario</button><span class="barr"></span></div></div>';
     h += '<div class="wrap song"><div class="eyebrow">Práctica</div><h1>Practicar e <i>improvisar</i></h1><p class="sub">Elige un tono, enciende el pad y practica con las escalas, los modos y las progresiones.</p>';
     h += '<div class="lbl">Tono</div><div class="opt" style="max-width:360px"><button data-pr="mode:major" class="' + (!minor ? 'on' : '') + '">Mayor</button><button data-pr="mode:minor" class="' + (minor ? 'on' : '') + '">Menor</button></div><div class="rkeys">';
     for (var i = 0; i < 12; i++) h += '<button class="chip' + (PR.idx === i ? ' on' : '') + '" data-pr="key:' + i + '">' + esc(keyLabel(i, minor)) + '</button>';
@@ -2503,12 +2712,13 @@
     else {
       var list = pracList(), p = pracCur(), grp = function (g, t) { return '<div class="lbl">' + t + '</div><div class="pprogs">' + list.map(function (x, n) { return x.grp === g ? '<button data-pr="prog:' + n + '" class="' + (PR.prog === n ? 'on' : '') + '" title="' + esc(x.rom) + '">' + esc(x.tag || x.rom) + '</button>' : ''; }).join('') + '</div>'; };
       h += grp('nuevo', 'Cántico nuevo') + grp('comun', 'Progresiones comunes');
-      h += '<div class="psteps">' + p.ch.map(function (c, n) { return '<div class="pstep' + (plTimer && n === plIdx ? ' on' : '') + '"><b class="serif">' + esc(acc(c.n)) + '</b><small>' + esc(c.rom) + '</small></div>'; }).join('') + '</div>';
+      h += '<div class="psteps">' + p.ch.map(function (c, n) { return '<div class="pstep' + (plTimer && n === plIdx ? ' on' : '') + '"><b class="serif">' + esc(acc(c.n)) + '</b><small>' + esc(c.rom) + (PR.dur === 'p' && c.bars > 1 ? ' · ' + c.bars + ' compases' : '') + '</small></div>'; }).join('') + '</div>';
+      h += '<div class="lbl">Cada acorde dura</div><div class="opt">' + [['p', 'Como la progresión'], ['4', '4 tiempos (1 compás)'], ['8', '8 tiempos (2 compases)']].map(function (x) { return '<button data-pr="dur:' + x[0] + '" class="' + (String(PR.dur) === x[0] ? 'on' : '') + '">' + x[1] + '</button>'; }).join('') + '</div>';
       h += '<div class="pctl"><div class="bpmc"><button data-pr="bpm:-5">−5</button><button data-pr="bpm:-1" aria-label="Más lento">−</button><span><b>' + PR.bpm + '</b><small>BPM</small></span><button data-pr="bpm:1" aria-label="Más rápido">+</button><button data-pr="bpm:5">+5</button></div>' +
         '<button class="pclick' + (PR.click ? ' on' : '') + '" data-pr="click">Clic ' + (PR.click ? 'sí' : 'no') + '</button></div>';
       h += '<button class="btn ploop" id="plbtn" data-pr="loop">▶︎ Tocar en bucle</button>';
       h += '<div class="plnow" id="plnow"></div>';
-      h += '<p class="cap">Cada acorde dura 4 tiempos. El pad cambia solo de acorde. Cambia el tono arriba y todo se transpone.</p>';
+      h += '<p class="cap">«Como la progresión» respeta los compases que lleva cada acorde (normalmente 1; algunos llevan 2). Con 4 u 8 tiempos, todos duran lo mismo. El pad cambia solo de acorde. Cambia el tono arriba y todo se transpone.</p>';
     }
     return h + '</div>';
   }
@@ -2550,9 +2760,9 @@
     var rows = diatonic(root, minor);
     return (minor ? PROG_MIN : PROG_MAJ).map(function (p) {
       return {
-        rom: p.s.map(function (x) { return rows[x[0]].roman + (x[1] != null ? '/' + (x[1] + 1) : ''); }).join(' – '),
+        rom: p.s.map(function (x) { return rows[x[0]].roman + (x[1] != null ? '/' + (x[1] + 1) : '') + (x[2] > 1 ? ' ×' + x[2] : ''); }).join(' – '),
         tag: p.tag || '',
-        ch: p.s.map(function (x) { var r = rows[x[0]], nm = r.root + r.tri; return { n: x[1] != null ? nm + '/' + rows[x[1]].root : nm, r: r.root, tri: r.tri, rom: r.roman, deg: x[0], bass: x[1] != null ? rows[x[1]].root : null }; })
+        ch: p.s.map(function (x) { var r = rows[x[0]], nm = r.root + r.tri; return { n: x[1] != null ? nm + '/' + rows[x[1]].root : nm, r: r.root, tri: r.tri, rom: r.roman, deg: x[0], bass: x[1] != null ? rows[x[1]].root : null, bars: x[2] || 1 }; })
       };
     });
   }
@@ -2569,17 +2779,17 @@
       cap = cur.n + ' · sirve sobre todos los acordes del tono';
     } else {
       var pr = nuevoProgs(root, K.minor), prD = nuevoProgs(rootD, K.minor), j2 = Math.min(state.cNew || 0, pr.length - 1), p = pr[j2], pD = prD[j2];
-      play = '<button class="iconbtn" data-seq="' + esc(p.ch.map(function (c) { return c.n; }).join('|')) + '" data-beats="4" data-kx="' + kk.idx + ':' + (kk.minor ? 1 : 0) + '" aria-label="Escuchar la progresión" title="Escuchar la progresión">▶︎</button>';
+      play = '<button class="iconbtn" data-seq="' + esc(p.ch.reduce(function (a, c) { for (var q = 0; q < (c.bars || 1); q++) a.push(c.n); return a; }, []).join('|')) + '" data-beats="4" data-kx="' + kk.idx + ':' + (kk.minor ? 1 : 0) + '" aria-label="Escuchar la progresión" title="Escuchar la progresión">▶︎</button>';
       opts = pr.map(function (x, m) { return '<button class="' + (m === j2 ? 'on' : '') + '" data-cp="' + m + '" title="' + esc(x.rom) + '">' + esc(x.tag || x.rom) + '</button>'; }).join('');
-      body = '<div class="pch">' + p.ch.map(function (c, n) { return (n ? '<span class="ar">→</span>' : '') + chordChip(c.n, kk, null, pD.ch[n].n); }).join('') + '</div>';
-      cap = 'Un acorde por compás · toca un acorde para ver cómo tocarlo';
+      body = '<div class="pch">' + p.ch.map(function (c, n) { return (n ? '<span class="ar">→</span>' : '') + chordChip(c.n, kk, null, pD.ch[n].n) + (c.bars > 1 ? '<small class="x2">×' + c.bars + '</small>' : ''); }).join('') + '</div>';
+      cap = 'Un acorde por compás (algunos, 2) · toca un acorde para ver cómo tocarlo';
     }
     var keyEl = keys.length > 1 ? '<button class="ckey" data-pk="' + (((state.pk || 0) + 1) % keys.length) + '" title="Cambiar de tono">' + esc(vKey(K.idx, K.minor)) + ' ⇄</button>' : '<span class="ckey">' + esc(vKey(K.idx, K.minor)) + '</span>';
     return '<div class="cinta"><div class="cwrap"><div class="crow"><div class="cseg"><button class="' + (tab === 'escalas' ? 'on' : '') + '" data-cintatab="escalas">Escalas</button><button class="' + (tab === 'nuevo' ? 'on' : '') + '" data-cintatab="nuevo">Progresión</button></div>' +
       keyEl + play + helpBtn('tab', '') + '<button class="iconbtn" data-act="cinta-close" aria-label="Cerrar la cinta" title="Cerrar (Esc)">✕︎</button></div>' +
       '<div class="copts">' + opts + '</div><div class="cbody" title="' + esc(cap) + '">' + body + '</div></div></div>';
   }
-  function retLbl() { return state.ret ? '← Canto' : '← Cancionero'; }
+  function retLbl() { return state.ret ? '← Canto' : '← Himnario'; }
   var CIRC_ICON = (function () {
     var s = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="12" cy="12" r="4.2" fill="none" stroke="currentColor" stroke-width="1.2"/>';
     for (var k = 0; k < 12; k++) { var an = k * Math.PI / 6; s += '<circle cx="' + (12 + 9 * Math.sin(an)).toFixed(2) + '" cy="' + (12 - 9 * Math.cos(an)).toFixed(2) + '" r="1.4" fill="currentColor"/>'; }
@@ -2593,7 +2803,7 @@
       '<span class="mini"><button data-mv="' + id + ':-1" aria-label="Subir en la lista"' + (first ? ' disabled' : '') + '>↑︎</button><button data-mv="' + id + ':1" aria-label="Bajar en la lista"' + (last ? ' disabled' : '') + '>↓︎</button><button data-note="' + id + '" aria-label="Nota del canto" title="Nota del canto (por ejemplo: solo coro)">nota</button><button data-sw="' + id + '" aria-label="Pasar a ' + secName(nextSec(sec)) + '" title="Pasar a ' + secName(nextSec(sec)) + '">⇅︎</button><button data-rm="' + id + '" aria-label="Quitar">✕︎</button></span></div>';
   }
   function viewList() {
-    var h = '<div class="bar"><div class="wrap"><button class="back" data-act="home">← Cancionero</button><span class="barr"><button class="bartxt" data-act="listas">Anteriores</button><button class="iconbtn" data-act="compartir" aria-label="Compartir lista" title="Compartir lista">⤴︎</button></span></div></div>';
+    var h = '<div class="bar"><div class="wrap"><button class="back" data-act="home">← Himnario</button><span class="barr"><button class="bartxt" data-act="listas">Anteriores</button><button class="iconbtn" data-act="compartir" aria-label="Compartir lista" title="Compartir lista">⤴︎</button></span></div></div>';
     h += '<div class="wrap song"><div class="eyebrow">Lista del domingo</div><h1>Para el <i>domingo</i></h1>';
     h += '<div class="ldate"><label for="ldate">Fecha</label><input id="ldate" type="date" value="' + esc(curDate()) + '"></div>';
     var ids = validIds(), all = orderedList(), n = 0, prev = null;
@@ -2653,7 +2863,7 @@
     save();
   }
 
-  /* --- listas del equipo: las publica el área en el archivo listas.json y todos las ven al abrir el cancionero --- */
+  /* --- listas del equipo: las publica el área en el archivo listas.json y todos las ven al abrir el himnario --- */
   function todayISO() { return isoOf(new Date()); }
   function pubItems(l) {
     return (l.items || []).map(function (x) {
@@ -2703,7 +2913,7 @@
       h += '<div class="lsec"><div class="lsh"><h2>' + secName(c) + '</h2><span class="mut">' + part.length + (part.length === 1 ? ' canto' : ' cantos') + '</span></div>';
       part.forEach(function (x) {
         var s = state.byId[x.id]; n++;
-        var sub = s ? toneLine(s, x.sh) : (x.tono ? 'Tono ' + acc(x.tono) + ' · ' : '') + 'no está en el cancionero';
+        var sub = s ? toneLine(s, x.sh) : (x.tono ? 'Tono ' + acc(x.tono) + ' · ' : '') + 'no está en el himnario';
         h += '<div class="item"><span class="num">' + n + '</span><span class="t">' + (s ? '<button data-vl="' + x.id + '">' : '<span class="nolink">') + '<span class="name serif" style="font-size:19px">' + esc(s ? s.titulo : x.t) + '</span><br><span class="mut" style="font-size:12px">' + esc(sub) + '</span>' + (s ? '</button>' : '</span>') + (s ? drumTag(x.id) : '') + (x.n ? '<span class="inote">' + esc(x.n) + '</span>' : '') + '</span></div>';
       });
       h += '</div>';
@@ -2737,7 +2947,7 @@
     try { var o = JSON.parse(unb64(p)); return { date: o.d, roles: o.r || {}, items: o.i.map(function (x) { return { id: +x[0], sh: +x[1] || 0, sec: SEC_N[x[2]] ? x[2] : 'A', n: x[3] || '' }; }) }; } catch (e) { return null; }
   }
   function viewShared(p) {
-    var rec = decodeShared(p), h = '<div class="bar"><div class="wrap"><button class="back" data-act="home">← Cancionero</button><span></span></div></div>';
+    var rec = decodeShared(p), h = '<div class="bar"><div class="wrap"><button class="back" data-act="home">← Himnario</button><span></span></div></div>';
     if (!rec) return h + '<div class="wrap song"><h1>Enlace no válido</h1><p class="sub">Pide que te vuelvan a mandar la lista.</p></div>';
     h += '<div class="wrap song"><div class="eyebrow">Lista recibida</div><h1>' + esc(dateLabel(rec.date)) + '</h1>' + itemsView(rec.items, rec.roles);
     if (!VI && G0 === 'bateria' && state.vcur && state.vcur.length) h += '<div class="lbtns"><button class="btn" data-vl="' + state.vcur[0].id + '">Armar la batería, canto por canto</button><button class="btn ghost" data-act="dr-lista">Copiar las estructuras</button><button class="btn ghost" data-act="dr-respaldo">Respaldo</button></div>';
@@ -2809,7 +3019,7 @@
         var h = '';
         if (res.date) h += '<p class="mut" style="margin:10px 0 4px">Fecha: ' + esc(dateLabel(res.date)) + '</p>';
         h += '<ul class="dash">' + res.items.map(function (x) { var s = state.byId[x.id]; return '<li>' + esc(s.titulo) + ' · ' + esc(toneLine(s, x.sh).replace(/ · original.*$/, '')) + ' · ' + secName(x.sec) + '</li>'; }).join('') + res.miss.map(function (m) { return '<li class="miss">No encontré: «' + esc(m) + '»</li>'; }).join('') + '</ul>';
-        if (!res.items.length) h = '<p class="mut" style="margin-top:10px">No encontré ningún canto. Revisa que los nombres estén como en el cancionero.</p>';
+        if (!res.items.length) h = '<p class="mut" style="margin-top:10px">No encontré ningún canto. Revisa que los nombres estén como en el himnario.</p>';
         else h += '<button class="btn" style="width:100%;margin-top:6px" data-puse>Usar como lista del domingo</button>';
         $('#pres', b).innerHTML = h;
       } else if (t.hasAttribute('data-puse') && res) {
@@ -2819,23 +3029,213 @@
     });
   }
 
-  /* --- ayuda de piano al tocar un acorde --- */
+  /* --- cómo se toca un acorde en cada instrumento: piano, guitarra, bajo, sax tenor y trompeta --- */
+  var CH_INST = [['piano', 'Piano'], ['guitarra', 'Guitarra'], ['bajo', 'Bajo'], ['tenor', 'Sax tenor'], ['trompeta', 'Trompeta']];
+  function chInstDef() { var g = state.cinst || G0; return CH_INST.some(function (x) { return x[0] === g; }) ? g : 'piano'; }
+  function chPcs(ch) { var r = noteIdx(ch.root); return ch.tones.map(function (t) { return { pc: (r + t.s) % 12, t: t }; }); }
+
+  // guitarra: busca una digitación cómoda (afinación estándar) que tenga las notas importantes y el bajo correcto
+  var GTR_OPEN = [40, 45, 50, 55, 59, 64];
+  function gtrSolve(ch) {
+    var tn = chPcs(ch), rootPc = noteIdx(ch.root), bassPc = ch.bass ? noteIdx(ch.bass) : rootPc, allow = {}, req = [], opt5 = null;
+    tn.forEach(function (x) { allow[x.pc] = 1; if (x.t.d === 5 && tn.length > 3 && !ch.bass) opt5 = x.pc; else if (x.t.s <= 11 || x.t.d === 6) req.push(x.pc); });
+    allow[bassPc] = 1; if (req.indexOf(bassPc) < 0) req.push(bassPc);
+    var best = null, bestC = 1e9, lo, fr = [-1, -1, -1, -1, -1, -1];
+    function evalShape() {
+      var first = -1, last = -1, i, snd = 0, have = {}, mutes = 0, opens = 0, minF = 99, atMin = 0, hi = 0, tot = 0, nF = 0;
+      for (i = 0; i < 6; i++) if (fr[i] >= 0) { if (first < 0) first = i; last = i; }
+      if (first < 0) return;
+      for (i = first; i <= last; i++) if (fr[i] < 0) return;      // sin cuerdas mudas en medio
+      for (i = first; i <= last; i++) {
+        var m = (GTR_OPEN[i] + fr[i]) % 12; if (!allow[m]) return; have[m] = 1; snd++;
+        if (fr[i] === 0) opens++; else { nF++; tot += fr[i]; if (fr[i] < minF) minF = fr[i]; if (fr[i] > hi) hi = fr[i]; }
+      }
+      if (snd < 4 || (GTR_OPEN[first] + fr[first]) % 12 !== bassPc) return;
+      for (i = 0; i < req.length; i++) if (!have[req[i]]) return;
+      mutes = 6 - snd;
+      var fingers = nF, barre = false;
+      if (nF) {
+        for (i = first; i <= last; i++) if (fr[i] === minF) atMin++;
+        var fb = -1, lb = -1, ok = atMin >= 2;
+        for (i = first; i <= last; i++) if (fr[i] === minF) { if (fb < 0) fb = i; lb = i; }
+        if (ok) for (i = fb; i <= lb; i++) if (fr[i] < minF) ok = false;
+        if (ok && nF > 4) { barre = true; fingers = 1 + nF - atMin; }
+      }
+      if (fingers > 4) return;
+      var c = fingers * 2.2 + mutes * 3.6 + (barre ? 3 : 0) + (nF ? tot / nF * 0.8 : 0) + (opt5 != null && !have[opt5] ? 2.5 : 0) - opens * 0.7;
+      if (c < bestC) { bestC = c; best = { fr: fr.slice(), barre: barre, minF: minF, lo: lo }; }
+    }
+    function rec(i) {
+      if (i === 6) { evalShape(); return; }
+      var f;
+      fr[i] = -1; rec(i + 1);
+      if (lo <= 2) { fr[i] = 0; rec(i + 1); }
+      for (f = lo; f <= lo + 3 && f <= 15; f++) { fr[i] = f; rec(i + 1); }
+    }
+    for (lo = 1; lo <= 10; lo++) { rec(0); if (best && lo >= 3) break; }
+    return best;
+  }
+  // formas conocidas: acordes abiertos y formas móviles (con cejilla); lo demás lo resuelve gtrSolve
+  var GTR_LIB = (function () {
+    var L = {}, src = 'C x32010|D xx0232|E 022100|G 320003|A x02220|Am x02210|Dm xx0231|Em 022000|C7 x32310|D7 xx0212|E7 020100|G7 320001|A7 x02020|B7 x21202|Cmaj7 x32000|Dmaj7 xx0222|Emaj7 021100|Gmaj7 320002|Amaj7 x02120|Fmaj7 xx3210|Am7 x02010|Dm7 xx0211|Em7 022030|Bm7 x20202|Dsus4 xx0233|Asus4 x02230|Esus4 022200|Dsus2 xx0230|Asus2 x02200|Cadd9 x32030|Gadd9 320203|Dadd9 xx0230|Aadd9 x02420|Eadd9 024100|C6 x32210|G6 320000|A6 x02222|D6 xx0202|E6 022120|D/F# 200232|G/B x20003|C/E 032010|C/G 332010|G/D xx0003|D/A x00232|Am/G 320010|Am/C x32210|F/C x33211|Em/G 322000|Em/B x22000|E/G# 422100|A/E 002220|C/D xx0010';
+    src.split('|').forEach(function (e) { var p = e.split(' '), c = parseChord(p[0]); if (!c) return; L[noteIdx(c.root) + '|' + c.suf + '|' + (c.bass ? noteIdx(c.bass) : '')] = p[1].split('').map(function (x) { return x === 'x' ? -1 : +x; }); });
+    return L;
+  })();
+  var GTR_E = { '': [0, 2, 2, 1, 0, 0], m: [0, 2, 2, 0, 0, 0], '7': [0, 2, 0, 1, 0, 0], m7: [0, 2, 0, 0, 0, 0], maj7: [0, 2, 1, 1, 0, 0], sus4: [0, 2, 2, 2, 0, 0] };
+  var GTR_A = { '': [-1, 0, 2, 2, 2, 0], m: [-1, 0, 2, 2, 1, 0], '7': [-1, 0, 2, 0, 2, 0], m7: [-1, 0, 2, 0, 1, 0], maj7: [-1, 0, 2, 1, 2, 0], sus4: [-1, 0, 2, 2, 3, 0], sus2: [-1, 0, 2, 2, 0, 0] };
+  function gtrSuf(s) { return s.replace(/^(min|-)/, 'm').replace(/^(M7|Δ7?|maj)$/, 'maj7').replace(/^sus$/, 'sus4').replace(/^(major|M)$/, ''); }
+  function gtrShape(ch) {
+    var pc = noteIdx(ch.root), suf = gtrSuf(ch.suf), bass = ch.bass ? noteIdx(ch.bass) : '', fr = GTR_LIB[pc + '|' + suf + '|' + bass];
+    if (!fr && bass === '') {
+      var fe = (pc - 4 + 12) % 12, fa = (pc - 9 + 12) % 12, useE = GTR_E[suf] && fe >= 1 && (fe <= fa || !GTR_A[suf] || fa < 1), useA = !useE && GTR_A[suf] && fa >= 1;
+      if (useE) fr = GTR_E[suf].map(function (x) { return x + fe; });
+      else if (useA) fr = GTR_A[suf].map(function (x) { return x < 0 ? -1 : x + fa; });
+    }
+    if (fr) {
+      var mn = 99, c = 0; fr.forEach(function (f) { if (f > 0 && f < mn) mn = f; });
+      fr.forEach(function (f) { if (f === mn) c++; });
+      return { fr: fr.slice(), barre: mn < 99 && c >= 2 && fr.indexOf(0) < 0, minF: mn, lo: mn };
+    }
+    return gtrSolve(ch);
+  }
+  function gtrSvg(sh, rootPc) {
+    var fmax = 0, i, rows = 5, x0 = 34, dx = 22, y0 = 30, dy = 26, base = 1, h, nm = ['E', 'A', 'D', 'G', 'B', 'e'];
+    sh.fr.forEach(function (f) { if (f > fmax) fmax = f; });
+    if (fmax > 4) { var mn = 99; sh.fr.forEach(function (f) { if (f > 0 && f < mn) mn = f; }); base = mn; }
+    h = '<svg class="gtr" viewBox="0 0 190 ' + (y0 + rows * dy + 26) + '" role="img" aria-label="Diagrama de guitarra"><g stroke="currentColor" fill="none" stroke-width="1.3">';
+    for (i = 0; i <= rows; i++) h += '<line x1="' + x0 + '" y1="' + (y0 + i * dy) + '" x2="' + (x0 + 5 * dx) + '" y2="' + (y0 + i * dy) + '"' + (i === 0 && base === 1 ? ' stroke-width="4"' : '') + '/>';
+    for (i = 0; i < 6; i++) h += '<line x1="' + (x0 + i * dx) + '" y1="' + y0 + '" x2="' + (x0 + i * dx) + '" y2="' + (y0 + rows * dy) + '"/>';
+    h += '</g>';
+    if (base > 1) h += '<text x="' + (x0 - 12) + '" y="' + (y0 + dy / 2 + 5) + '" class="gtl" text-anchor="end">' + base + ' tr.</text>';
+    if (sh.barre) {
+      var bs = -1, be = -1; sh.fr.forEach(function (f, k) { if (f === sh.minF) { if (bs < 0) bs = k; be = k; } });
+      h += '<rect x="' + (x0 + bs * dx - 8) + '" y="' + (y0 + (sh.minF - base) * dy + dy / 2 - 8) + '" width="' + ((be - bs) * dx + 16) + '" height="16" rx="8" class="gtd"/>';
+    }
+    sh.fr.forEach(function (f, k) {
+      var x = x0 + k * dx;
+      if (f < 0) h += '<text x="' + x + '" y="' + (y0 - 9) + '" class="gtl" text-anchor="middle">×</text>';
+      else if (f === 0) h += '<circle cx="' + x + '" cy="' + (y0 - 12) + '" r="4.5" fill="none" stroke="currentColor" stroke-width="1.4"/>';
+      else h += '<circle cx="' + x + '" cy="' + (y0 + (f - base) * dy + dy / 2) + '" r="8.5" class="gtd' + ((GTR_OPEN[k] + f) % 12 === rootPc ? ' rt' : '') + '"/>';
+      h += '<text x="' + x + '" y="' + (y0 + rows * dy + 18) + '" class="gtl" text-anchor="middle">' + nm[k] + '</text>';
+    });
+    return h + '</svg>';
+  }
+  function gtrHtml(ch) {
+    var sh = gtrShape(ch), r = noteIdx(ch.root);
+    if (!sh) return '<p class="mut" style="font-size:14px">No encontré una digitación sencilla para este acorde. Prueba con la raíz y la 3.ª en las cuerdas graves.</p>';
+    var txt = sh.fr.map(function (f) { return f < 0 ? '×' : f; }).join(' ');
+    var ns = sh.fr.map(function (f, k) { return f < 0 ? '' : acc(spell((GTR_OPEN[k] + f) % 12, /b/.test(ch.root) || /^(F|Bb|Eb|Ab|Db|Gb)/.test(ch.root))); }).filter(Boolean).join(' – ');
+    return '<div class="gtrw">' + gtrSvg(sh, r) + '</div><p class="chs" style="text-align:center">Cuerdas (6.ª a 1.ª): <b>' + txt + '</b></p><p class="mut" style="font-size:13px;margin:4px 0">Suena: ' + esc(ns) + (sh.barre ? '. Con cejilla (índice sobre las cuerdas del traste ' + sh.minF + ').' : '.') + ' El punto lleno es la raíz. × = no se toca, ○ = al aire.</p>';
+  }
+  function gtrMidis(ch) { var sh = gtrShape(ch); return sh ? sh.fr.map(function (f, k) { return f < 0 ? null : GTR_OPEN[k] + f; }).filter(function (x) { return x != null; }) : []; }
+
+  // bajo: dónde están la raíz, la 3.ª y la 5.ª en el mástil (4 cuerdas, hasta el traste 12)
+  var BASS_OPEN = [28, 33, 38, 43];
+  function bassHtml(ch) {
+    var tn = chPcs(ch).filter(function (x) { return x.t.d === 1 || x.t.d === 3 || x.t.d === 5 || (x.t.d === 7 && x.t.s < 12); }), bassPc = ch.bass ? noteIdx(ch.bass) : noteIdx(ch.root);
+    var W = 40 + 13 * 25, svg = '<svg class="bsv" viewBox="0 0 ' + W + ' 150" role="img" aria-label="Diagrama de bajo"><g stroke="currentColor" fill="none" stroke-width="1.2">', s, f, lab = '';
+    for (s = 0; s < 4; s++) svg += '<line x1="34" y1="' + (28 + s * 26) + '" x2="' + (34 + 12 * 25) + '" y2="' + (28 + s * 26) + '"/>';
+    for (f = 0; f <= 12; f++) svg += '<line x1="' + (34 + f * 25) + '" y1="28" x2="' + (34 + f * 25) + '" y2="106"' + (f === 0 ? ' stroke-width="4"' : '') + '/>';
+    svg += '</g>';
+    [3, 5, 7, 9, 12].forEach(function (n) { svg += '<text x="' + (34 + n * 25 - 12.5) + '" y="126" class="gtl" text-anchor="middle">' + n + '</text>'; });
+    ['G', 'D', 'A', 'E'].forEach(function (nm, i) { svg += '<text x="14" y="' + (32 + i * 26) + '" class="gtl" text-anchor="middle">' + nm + '</text>'; });
+    for (s = 0; s < 4; s++) for (f = 0; f <= 12; f++) {
+      var pc = (BASS_OPEN[3 - s] + f) % 12, hit = null;
+      tn.forEach(function (x) { if (x.pc === pc) hit = x; });
+      if (pc === bassPc && !hit) hit = { t: { l: '1', d: 1 } };
+      if (!hit) continue;
+      var cx = f === 0 ? 20 : 34 + f * 25 - 12.5, isR = pc === bassPc;
+      svg += '<circle cx="' + cx + '" cy="' + (28 + s * 26) + '" r="9.5" class="gtd' + (isR ? ' rt' : ' hol') + '"/><text x="' + cx + '" y="' + (32 + s * 26) + '" class="gtn' + (isR ? ' rt' : '') + '" text-anchor="middle">' + esc(hit.t.l.replace('♭', 'b')) + '</text>';
+    }
+    var r1 = [];
+    for (s = 0; s < 4; s++) for (f = 0; f <= 12; f++) if ((BASS_OPEN[3 - s] + f) % 12 === bassPc && f <= 7) r1.push(['G', 'D', 'A', 'E'][s] + ' traste ' + f);
+    return '<div class="gtrw">' + svg + '</svg></div><p class="chs" style="text-align:center">Raíz: <b>' + esc(acc(ch.bass || ch.root)) + '</b> · ' + esc(r1.join(' · ')) + '</p><p class="mut" style="font-size:13px;margin:4px 0">Los números son el lugar de cada nota en el acorde: 1 = raíz (punto lleno), 3 = tercera, 5 = quinta. Para tocar el acorde en bajo: toca la raíz en el tiempo 1 y apóyate en la quinta.</p>';
+  }
+  function bassMidi(ch) { var pc = ch.bass ? noteIdx(ch.bass) : noteIdx(ch.root), m = 28; while (m % 12 !== pc || m < 33) m++; return m; }
+
+  // vientos en Si♭ (sax tenor y trompeta): lees un tono más arriba de lo que suena
+  function windNotes(ch) {
+    var rp = (noteIdx(ch.root) + 2) % 12, m0 = 62; while (m0 % 12 !== rp) m0++;
+    var out = [];
+    ch.tones.forEach(function (t) {
+      if (t.s > 12 && t.d !== 2) return;
+      var m = m0 + t.s, nm = acc(spellDeg(toneName(ch, t), 2, 2));
+      out.push({ m: m, n: nm, l: t.l, sound: m - 2 });
+    });
+    return out;
+  }
+  function trumpetFing(m) {
+    var P = [60, 67, 72, 76, 79, 82, 84], i, d = -1, tb = ['0', '2', '1', '1·2', '2·3', '1·3', '1·2·3'];
+    for (i = 0; i < P.length; i++) if (P[i] >= m && P[i] - m <= 6) { d = P[i] - m; break; }
+    if (m < 54 || d < 0) return null;
+    return { v: d === 0 ? [] : tb[d].split('·').map(Number), txt: tb[d] };
+  }
+  var SAX_FING = [
+    { l: [1, 2, 3], r: [1, 2, 3] }, { l: [1, 2, 3], r: [1, 2, 3], k: 'Mi♭' }, { l: [1, 2, 3], r: [1, 2] }, { l: [1, 2, 3], r: [1] }, { l: [1, 2, 3], r: [2] }, { l: [1, 2, 3], r: [] },
+    { l: [1, 2, 3], r: [], k: 'Sol♯' }, { l: [1, 2], r: [] }, { l: [1], r: [], k: 'bis (Si♭)' }, { l: [1], r: [] }, { l: [2], r: [] }, { l: [], r: [] }
+  ];
+  function saxFing(m) {
+    if (m < 62) return { l: [1, 2, 3], r: [1, 2, 3], k: 'llave grave (meñique izq.)' };
+    if (m > 85) return null;
+    var f = SAX_FING[(m - 62) % 12], o = {}; for (var q in f) o[q] = f[q];
+    o.oct = m >= 74; return o;
+  }
+  function valveSvg(v) {
+    var s = '<svg class="vlv" viewBox="0 0 66 30" aria-hidden="true">';
+    for (var i = 1; i <= 3; i++) s += '<circle cx="' + (11 + (i - 1) * 22) + '" cy="15" r="8.5" class="gtd' + (v.indexOf(i) >= 0 ? '' : ' hol') + '"/>';
+    return s + '</svg>';
+  }
+  function saxSvg(f) {
+    var s = '<svg class="sxf" viewBox="0 0 70 62" aria-hidden="true">', i;
+    for (i = 1; i <= 3; i++) {
+      s += '<circle cx="16" cy="' + (8 + (i - 1) * 17) + '" r="6.5" class="gtd' + (f.l.indexOf(i) >= 0 ? '' : ' hol') + '"/>';
+      s += '<circle cx="54" cy="' + (8 + (i - 1) * 17) + '" r="6.5" class="gtd' + (f.r.indexOf(i) >= 0 ? '' : ' hol') + '"/>';
+    }
+    return s + '</svg>';
+  }
+  function windHtml(ch, inst) {
+    var ns = windNotes(ch), tr = inst === 'trompeta';
+    var h = '<p class="mut" style="font-size:13px;margin:4px 0 8px">Notas del acorde, <b>escritas para ' + (tr ? 'trompeta' : 'sax tenor') + '</b> (instrumento en Si♭: suena un tono más grave de lo escrito' + (tr ? '' : ', más una octava') + '). ' + (tr ? 'Los círculos llenos son los pistones que se bajan.' : 'Círculos llenos = dedos abajo (columna izquierda: mano izquierda; derecha: mano derecha).') + '</p><div class="wnl">';
+    ns.forEach(function (x, i) {
+      var f = tr ? trumpetFing(x.m) : saxFing(x.m), inner;
+      if (!f) inner = '<small class="mut">registro agudo<br>(altísimo)</small>';
+      else if (tr) inner = valveSvg(f.v) + '<small>' + (f.v.length ? 'pistones ' + f.txt.replace(/·/g, '–') : 'al aire (sin pistones)') + '</small>';
+      else inner = saxSvg(f) + '<small>' + (f.oct ? 'llave de octava' + (f.k ? ' + ' : '') : '') + (f.k ? esc(f.k) : '') + (!f.oct && !f.k ? 'sin llaves extra' : '') + '</small>';
+      h += '<div class="wn' + (i === 0 ? ' root' : '') + '"><b class="serif">' + esc(x.n) + '</b><span class="wl">' + esc(x.l) + '</span>' + inner + '</div>';
+    });
+    return h + '</div>' + (tr ? '' : '<p class="mut" style="font-size:12px;margin:8px 0 0">«Llave de octava»: se pulsa con el pulgar izquierdo.</p>');
+  }
+  function chInstMidis(ch, inst, style, k) {
+    if (inst === 'guitarra') return gtrMidis(ch);
+    if (inst === 'bajo') return [bassMidi(ch) + 12];
+    if (inst === 'tenor' || inst === 'trompeta') return windNotes(ch).map(function (x) { return x.sound; });
+    return midisOf(voicing(ch, style, k));
+  }
+
+  /* --- ayuda al tocar un acorde: piano, guitarra, bajo, sax tenor o trompeta --- */
   function chordSheetHtml() {
-    var cs = state.cs, ch = parseChord(cs.name);
+    var cs = state.cs, ch = parseChord(cs.name), inst = cs.inst || chInstDef();
     if (!ch) return '<h2>' + esc(acc(cs.name)) + '</h2><p class="mut">No pude leer este acorde.</p><button class="btn ghost close" data-close>Cerrar</button>';
     var kp = cs.kx ? cs.kx.split(':') : null, k = kp ? { idx: +kp[0], minor: kp[1] === '1' } : null;
-    var v = voicing(ch, cs.style, k), names = v.tones.map(function (t) { return acc(t.n); }).join(' – ');
-    var h = '<h2 class="chn">' + esc(acc(ch.raw)) + (cs.style === 'jazz' && v.name !== ch.raw ? ' <i>→ ' + esc(acc(v.name)) + '</i>' : '') + '</h2>';
+    var v = voicing(ch, inst === 'piano' ? cs.style : 'basic', k), names = v.tones.map(function (t) { return acc(t.n); }).join(' – ');
+    var h = '<h2 class="chn">' + esc(acc(ch.raw)) + (inst === 'piano' && cs.style === 'jazz' && v.name !== ch.raw ? ' <i>→ ' + esc(acc(v.name)) + '</i>' : '') + '</h2>';
     h += '<p class="chs">' + esc(acc(v.name)) + ' = ' + esc(names) + '</p>';
-    h += opts('vstyle', cs.style, [['basic', 'Básico'], ['pad', 'Con 9ª'], ['jazz', 'Jazz']]);
-    h += '<div class="nts">' + v.tones.map(function (t, i) { return '<span class="nt' + (i === 0 ? ' root' : '') + '">' + esc(acc(t.n)) + '<small>' + esc(t.l) + '</small></span>'; }).join('') + '</div>';
-    h += '<div class="hands"><div><span class="dot r"></span><b>Mano derecha</b> ' + esc(joinNames(v.rh)) + '</div><div><span class="dot l"></span><b>Mano izquierda</b> ' + esc(joinNames(v.lh)) + '</div></div>';
-    h += '<div class="lbl sm">Mano derecha (agudos)</div>' + kbSvg(v.rh[0].m >= 60 ? 60 : 48, marksOf(v.rh), 'r');
-    h += '<div class="lbl sm">Mano izquierda (graves)</div>' + kbSvg(36, marksOf(v.lh), 'l');
-    var tip = cs.style === 'basic' ? 'La derecha toca todas las notas del acorde juntas; la izquierda, la raíz y la quinta, más grave.'
-      : cs.style === 'pad' ? 'Pad de adoración: la izquierda sostiene raíz y quinta; la derecha toca 3ª, 5ª y la 9ª. Suena abierto y amplio.'
-      : 'Jazz: la izquierda toca raíz y 7ª; la derecha toca 3ª, 5ª (o 13ª) y 9ª, sin repetir la raíz. Suena más ligero y rico.';
-    h += '<p class="mut" style="font-size:14px;margin:12px 0 4px">' + esc(tip) + '</p><p class="mut" style="font-size:12px;margin:0 0 10px">Si no suena en el iPhone, quita el modo silencio.</p>';
+    h += '<div class="opt chi">' + CH_INST.map(function (o) { return '<button data-cinst="' + o[0] + '" class="' + (inst === o[0] ? 'on' : '') + '">' + o[1] + '</button>'; }).join('') + '</div>';
+    if (inst === 'guitarra') h += gtrHtml(ch);
+    else if (inst === 'bajo') h += bassHtml(ch);
+    else if (inst === 'tenor' || inst === 'trompeta') h += windHtml(ch, inst);
+    else {
+      h += opts('vstyle', cs.style, [['basic', 'Básico'], ['pad', 'Con 9ª'], ['jazz', 'Jazz']]);
+      h += '<div class="nts">' + v.tones.map(function (t, i) { return '<span class="nt' + (i === 0 ? ' root' : '') + '">' + esc(acc(t.n)) + '<small>' + esc(t.l) + '</small></span>'; }).join('') + '</div>';
+      h += '<div class="hands"><div><span class="dot r"></span><b>Mano derecha</b> ' + esc(joinNames(v.rh)) + '</div><div><span class="dot l"></span><b>Mano izquierda</b> ' + esc(joinNames(v.lh)) + '</div></div>';
+      h += '<div class="lbl sm">Mano derecha (agudos)</div>' + kbSvg(v.rh[0].m >= 60 ? 60 : 48, marksOf(v.rh), 'r');
+      h += '<div class="lbl sm">Mano izquierda (graves)</div>' + kbSvg(36, marksOf(v.lh), 'l');
+      var tip = cs.style === 'basic' ? 'La derecha toca todas las notas del acorde juntas; la izquierda, la raíz y la quinta, más grave.'
+        : cs.style === 'pad' ? 'Pad de adoración: la izquierda sostiene raíz y quinta; la derecha toca 3ª, 5ª y la 9ª. Suena abierto y amplio.'
+        : 'Jazz: la izquierda toca raíz y 7ª; la derecha toca 3ª, 5ª (o 13ª) y 9ª, sin repetir la raíz. Suena más ligero y rico.';
+      h += '<p class="mut" style="font-size:14px;margin:12px 0 4px">' + esc(tip) + '</p>';
+    }
+    h += '<p class="mut" style="font-size:12px;margin:0 0 10px">Si no suena en el iPhone, quita el modo silencio.</p>';
     h += '<button class="btn" style="width:100%;margin-bottom:8px" data-vplay>▶︎ Escuchar</button><button class="btn ghost close" data-close>Cerrar</button>';
     return h;
   }
@@ -2906,7 +3306,7 @@
     return rows;
   }
   function sheetJump() {
-    var b = sheet('<h2>Ir a un <i>canto</i></h2><input id="pq" class="search" type="search" placeholder="Buscar en todo el cancionero" autocomplete="off" autocapitalize="none" spellcheck="false"><div class="lbl">' + (state.pres ? 'La lista, en orden' : 'La lista') + '</div><div id="pres-res" class="pres-res">' + searchHtml('') + '</div><button class="btn ghost close" data-close>Cerrar</button>');
+    var b = sheet('<h2>Ir a un <i>canto</i></h2><input id="pq" class="search" type="search" placeholder="Buscar en todo el himnario" autocomplete="off" autocapitalize="none" spellcheck="false"><div class="lbl">' + (state.pres ? 'La lista, en orden' : 'La lista') + '</div><div id="pres-res" class="pres-res">' + searchHtml('') + '</div><button class="btn ghost close" data-close>Cerrar</button>');
     b.addEventListener('click', function (e) { if (e.target.hasAttribute && e.target.hasAttribute('data-close')) b.remove(); });
     setTimeout(function () { var q = $('#pq', b); if (q) q.focus(); }, 60);
   }
@@ -3008,8 +3408,12 @@
 
   /* --- progresiones para un cántico nuevo (adoración) --- */
   var PROG_MAJ = [
-    { n: 'IV – I/3 – ii – V', tag: 'Tu ejemplo', s: [[3], [0, 2], [1], [4]], d: 'La del equipo: en D es G – D/F♯ – Em – A. Arranca en el IV y el bajo baja por grados hasta el V, que pide volver. Muy buena para estrofas suaves.' },
-    { n: 'I – IV – V – I', tag: 'La fácil', s: [[0], [3], [4], [0]], d: 'Solo el 1, el 4 y el 5: los acordes más fáciles de tocar y de seguir. Ideal para empezar a improvisar.' },
+    { n: 'IV – I/3 – ii – V', tag: 'Común', s: [[3], [0, 2], [1], [4]], d: 'La que siempre tocamos: en D es G – D/F♯ – Em – A. Arranca en el IV y el bajo baja por grados hasta el V, que pide volver. Muy buena para estrofas suaves.' },
+    { n: 'IV – V – IV – V', tag: 'La fácil', s: [[3], [4], [3], [4]], d: 'Solo dos acordes, el 4 y el 5, alternando: en G es C – D – C – D. Lo más fácil de tocar y de seguir; ideal para empezar a improvisar.' },
+    { n: 'IV ×2 – vi – iii', tag: 'Con espacio', s: [[3, null, 2], [5], [2]], d: 'En G es C (2 compases) – Em – Bm. El primer acorde dura dos compases y deja respirar; sonido abierto, sin el V. Para adoración suave.' },
+    { n: 'IV – vi – I – iii', tag: 'Flotante', s: [[3], [5], [0], [2]], d: 'En G es C – Em – G – Bm. Evita el V, así que no «cierra»: se siente suspendida y luminosa. Ideal para entrar en la presencia.' },
+    { n: 'I – iii – IV – vi', tag: 'Ascendente', s: [[0], [2], [3], [5]], d: 'En G es G – Bm – C – Em. Los mismos acordes de la anterior, pero el bajo sube por grados (G–B–C–E): crece poco a poco.' },
+    { n: 'IV – I/3 – vi – iii', tag: 'Bajo que baja', s: [[3], [0, 2], [5], [2]], d: 'En G es C – G/B – Em – Bm. Mismo ambiente, con el bajo moviéndose (C–B–E–B) como en la que siempre tocamos. Muy buena para estrofas.' },
     { n: 'I – V/7 – vi – IV', s: [[0], [4, 6], [5], [3]], d: 'La progresión más usada en adoración. El bajo baja casi por grados y sirve igual para estrofa y coro.' },
     { n: 'vi – IV – I – V', s: [[5], [3], [0], [4]], d: 'Empieza en el relativo menor: más íntima y solemne. Buena para entrar en oración o para una estrofa.' }
   ];
@@ -3021,12 +3425,13 @@
   ];
   function nuevoHtml(root, minor, croot) {
     var rows = diatonic(root, minor), rowsC = croot ? diatonic(croot, minor) : rows, kk = { idx: noteIdx(croot || root), minor: minor }, list = minor ? PROG_MIN : PROG_MAJ;
-    var h = '<p class="cap" style="margin-top:0">Cuatro progresiones para adoración en ' + esc(keyLabel(noteIdx(root), minor)) + ', de cuatro acordes (un acorde por compás, 4 tiempos). ' + (VI ? 'Toca ▶︎ Escuchar para oírla en concierto.' : 'Toca un acorde para ver cómo tocarlo en el piano.') + '</p>';
+    var h = '<p class="cap" style="margin-top:0">Progresiones para adoración en ' + esc(keyLabel(noteIdx(root), minor)) + ', de cuatro compases (un acorde por compás, 4 tiempos; algunos llevan un acorde de 2 compases). ' + (VI ? 'Toca ▶︎ Escuchar para oírla en concierto.' : 'Toca un acorde para ver cómo tocarlo en tu instrumento.') + '</p>';
     list.forEach(function (p) {
-      var ch = p.s.map(function (x) { var r = rows[x[0]], nm = r.root + r.tri, rc = rowsC[x[0]], nc = rc.root + rc.tri; return { n: x[1] != null ? nc + '/' + rowsC[x[1]].root : nc, t: x[1] != null ? nm + '/' + rows[x[1]].root : nm, bass: x[1] != null ? rows[x[1]].root : r.root }; });
-      var rom = p.s.map(function (x) { return rows[x[0]].roman + (x[1] != null ? '/' + (x[1] + 1) : ''); }).join(' – ');
-      h += '<div class="scl"><div class="sh"><span class="sn">' + (p.tag ? '<span class="mood">' + esc(p.tag) + '</span> ' : '') + esc(rom) + '</span><button class="play" data-seq="' + esc(ch.map(function (c) { return c.n; }).join('|')) + '" data-beats="4" data-kx="' + kk.idx + ':' + (minor ? 1 : 0) + '">▶︎ Escuchar</button></div>' +
-        '<div class="pch">' + ch.map(function (c, i) { return (i ? '<span class="ar">→</span>' : '') + chordChip(c.n, kk, null, c.t); }).join('') + '</div>' +
+      var ch = p.s.map(function (x) { var r = rows[x[0]], nm = r.root + r.tri, rc = rowsC[x[0]], nc = rc.root + rc.tri; return { n: x[1] != null ? nc + '/' + rowsC[x[1]].root : nc, t: x[1] != null ? nm + '/' + rows[x[1]].root : nm, bass: x[1] != null ? rows[x[1]].root : r.root, bars: x[2] || 1 }; });
+      var rom = p.s.map(function (x) { return rows[x[0]].roman + (x[1] != null ? '/' + (x[1] + 1) : '') + (x[2] > 1 ? ' ×' + x[2] : ''); }).join(' – ');
+      var seq = []; ch.forEach(function (c) { for (var q = 0; q < c.bars; q++) seq.push(c.n); });
+      h += '<div class="scl"><div class="sh"><span class="sn">' + (p.tag ? '<span class="mood">' + esc(p.tag) + '</span> ' : '') + esc(rom) + '</span><button class="play" data-seq="' + esc(seq.join('|')) + '" data-beats="4" data-kx="' + kk.idx + ':' + (minor ? 1 : 0) + '">▶︎ Escuchar</button></div>' +
+        '<div class="pch">' + ch.map(function (c, i) { return (i ? '<span class="ar">→</span>' : '') + chordChip(c.n, kk, null, c.t) + (c.bars > 1 ? '<small class="x2">' + c.bars + ' compases</small>' : ''); }).join('') + '</div>' +
         '<div class="fm">Bajo: ' + esc(ch.map(function (c) { return acc(c.bass); }).join(' – ')) + '</div><div class="hint">' + esc(p.d) + '</div></div>';
     });
     return h + '<ul class="dash"><li>Tempo de adoración: entre 60 y 72 BPM (abre el metrónomo).</li><li>Para color sin cambiar la progresión, usa sus2 o add9 (por ejemplo Dsus2 o Gadd9).</li><li>Repite el ciclo en la estrofa y refuérzalo en el coro; para volver al inicio, deja el V al final.</li><li>Si el canto se siente plano, cambia solo el bajo (el acorde con «/») y deja la mano derecha igual.</li></ul>';
@@ -3167,6 +3572,9 @@
     else if (a === 'dl-next') drumLiveMove(1);
     else if (a === 'dl-prev') drumLiveMove(-1);
     else if (a === 'dr-respaldo') sheetDrumBackup();
+    else if (a === 'ln-respaldo') sheetLnBackup();
+    else if (a === 'k-toggle') { state.kOpen = !state.kOpen; refreshList(); }
+    else if (a === 'k-clear') { state.kf = ''; state.kq = ''; state.kOpen = false; refreshList(); }
     else if (a === 'dr-lista') copyText(drumListText(), 'Estructuras copiadas');
     else if (a === 'agregar') { state.filter = 'todos'; go('/'); }
     else if (a === 'pegar') sheetPegar();
@@ -3225,7 +3633,7 @@
     var q = $('#q'); if (q) q.addEventListener('input', function () { state.q = q.value; refreshList(); });
   }
   document.addEventListener('click', function (e) {
-    var el = e.target.closest ? e.target.closest('[data-go],[data-filter],[data-kf],[data-act],[data-mv],[data-rm],[data-rk],[data-rmode],[data-ck],[data-play],[data-ckapply],[data-ptab],[data-pr],[data-help],[data-add],[data-pk],[data-cintatab],[data-cs],[data-cp],[data-entk],[data-entm],[data-entd],[data-chord],[data-vstyle],[data-vplay],[data-seq],[data-pseq],[data-adj],[data-sw],[data-note],[data-vz],[data-vzs],[data-pjump],[data-mt],[data-mtb],[data-vl],[data-unstar],[data-inst],[data-vox],[data-vf],[data-vfall],[data-dr],[data-dlr],[data-ln]') : null;
+    var el = e.target.closest ? e.target.closest('[data-go],[data-filter],[data-kf],[data-kq],[data-cinst],[data-act],[data-mv],[data-rm],[data-rk],[data-rmode],[data-ck],[data-play],[data-ckapply],[data-ptab],[data-pr],[data-help],[data-add],[data-pk],[data-cintatab],[data-cs],[data-cp],[data-entk],[data-entm],[data-entd],[data-chord],[data-vstyle],[data-vplay],[data-seq],[data-pseq],[data-adj],[data-sw],[data-note],[data-vz],[data-vzs],[data-pjump],[data-mt],[data-mtb],[data-vl],[data-unstar],[data-inst],[data-vox],[data-vf],[data-vfall],[data-dr],[data-dlr],[data-ln]') : null;
     if (!el) return;
     var r = route(), a;
     if ((a = el.getAttribute('data-ln'))) { learnAct(a); return; }
@@ -3238,10 +3646,11 @@
     if ((a = el.getAttribute('data-vfall'))) { var nv = !state.vfix.all[a]; state.vfix.all[a] = nv; Object.keys(state.vfix.n).forEach(function (k) { if (k.split(':')[0] === a) delete state.vfix.n[k]; }); LS.set('vfix', state.vfix); keepScroll(render); return; }
     if ((a = el.getAttribute('data-vox'))) { state.vox = +a; LS.set('vox', state.vox); keepScroll(render); return; }
     if ((a = el.getAttribute('data-chord'))) { if (VI) return; state.cs = { name: a, style: el.getAttribute('data-vs') || state.vstyle, kx: el.getAttribute('data-kx') || '' }; showChord(false); return; }
+    if ((a = el.getAttribute('data-cinst'))) { if (state.cs) { state.cs.inst = a; state.cinst = a; LS.set('cinst', a); showChord(true); } return; }
     if ((a = el.getAttribute('data-vstyle'))) { if (state.cs) { state.cs.style = a; state.vstyle = a; save(); showChord(true); } return; }
     if (el.hasAttribute('data-vplay')) {
       var cc = state.cs && parseChord(state.cs.name);
-      if (cc) { var kp = state.cs.kx ? state.cs.kx.split(':') : null; playChordSeq([midisOf(voicing(cc, state.cs.style, kp ? { idx: +kp[0], minor: kp[1] === '1' } : null))], 2.4); }
+      if (cc) { var kp = state.cs.kx ? state.cs.kx.split(':') : null, ci = state.cs.inst || chInstDef(), cm = chInstMidis(cc, ci, state.cs.style, kp ? { idx: +kp[0], minor: kp[1] === '1' } : null); if (ci === 'tenor' || ci === 'trompeta') playChordSeq(cm.map(function (x) { return [x]; }), 0.55); else playChordSeq([cm], 2.4); }
       return;
     }
     if ((a = el.getAttribute('data-seq'))) {
@@ -3284,7 +3693,8 @@
       go('/' + a); return;
     }
     if ((a = el.getAttribute('data-filter'))) { state.filter = a; refreshList(); return; }
-    if (el.hasAttribute('data-kf')) { state.kf = el.getAttribute('data-kf'); refreshList(); return; }
+    if (el.hasAttribute('data-kf')) { var kv = el.getAttribute('data-kf'); state.kf = state.kf === kv ? '' : kv; state.kOpen = false; refreshList(); return; }
+    if (el.hasAttribute('data-kq')) { var qv = el.getAttribute('data-kq'); state.kq = state.kq === qv ? '' : qv; refreshList(); return; }
     if ((a = el.getAttribute('data-mv'))) {
       var p = a.split(':'), mid = Number(p[0]), dir = parseInt(p[1], 10), sc = secOf(mid);
       var i = state.list.indexOf(mid), j = i + dir;

@@ -1,6 +1,6 @@
 {
-  "name": "Cancionero · Área de alabanza",
-  "short_name": "Cancionero",
+  "name": "Himnario · Área de alabanza",
+  "short_name": "Himnario",
   "description": "Letras y acordes del Área de alabanza, con transposición y modo escenario.",
   "lang": "es",
   "start_url": "./",
