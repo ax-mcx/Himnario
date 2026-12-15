@@ -850,3 +850,4 @@ body.pres .drlive { padding-top: calc(14px + env(safe-area-inset-top)); }
 .wn small { font-size: 11px; color: var(--mut); line-height: 1.25; }
 .vlv { width: 66px; height: 30px; color: var(--fg); }
 .sxf { width: 70px; height: 62px; color: var(--fg); }
+.lncap.nocaps { text-transform: none; letter-spacing: .02em; font-size: 13px; }

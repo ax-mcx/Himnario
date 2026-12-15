@@ -3,6 +3,23 @@
   "nota": "Listas del equipo. Se publican junto con la app: todos las ven al abrir el cancionero. Solo llevan nombres de cantos y tonos, nunca la letra.",
   "listas": [
     {
+      "fecha": "2026-12-20",
+      "items": [
+        { "t": "Fuego", "tono": "Am", "sec": "A", "n": "Billy Bunster" },
+        { "t": "Ya se oye el shofar", "tono": "Am", "sec": "A", "n": "Billy Bunster" },
+        { "t": "Ven Amado", "tono": "Am", "sec": "A", "a": "Fernel Monroy", "n": "Fernel Monroy" },
+        { "t": "Jesucristo volverá", "tono": "Am", "sec": "A", "n": "Alabastro" },
+        { "t": "Todo su pueblo gritó", "tono": "Am", "sec": "A" },
+        { "t": "Me gozaré", "tono": "Am", "sec": "A", "n": "Billy Bunster" },
+        { "t": "Levanto mis manos", "tono": "Am", "sec": "A", "n": "Grupo Elohim" },
+        { "t": "Grande eres Jehová", "tono": "Am", "sec": "A", "n": "Ebenezer Guatemala" },
+        { "t": "Eres mi respirar", "tono": "G", "sec": "D", "n": "Ingrid Rosario" },
+        { "t": "Yo quiero estar", "tono": "G", "sec": "D", "n": "Tony Pérez" },
+        { "t": "Grande es tu amor Señor", "tono": "G", "sec": "D", "n": "Grupo Inspiración" }
+      ],
+      "privilegios": {}
+    },
+    {
       "fecha": "2026-12-13",
       "items": [
         { "t": "Con óleo de alegría", "tono": "Am", "sec": "A", "n": "Aristides Méndez" },
