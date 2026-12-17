@@ -171,8 +171,8 @@ button:focus-visible, .search:focus-visible, label.btn:focus-within { outline: 2
 
 /* iPad horizontal y computadora: lista a la izquierda, canto a la derecha */
 @media (min-width: 900px) {
-  .split { display: flex; align-items: flex-start; min-height: 100vh; }
-  .side { width: var(--side); flex: none; height: 100vh; position: sticky; top: 0; overflow-y: auto; border-right: .75px solid var(--line); -webkit-overflow-scrolling: touch; }
+  .split { display: flex; align-items: flex-start; min-height: 100vh; min-height: 100dvh; }
+  .side { width: var(--side); flex: none; height: 100vh; height: 100dvh; padding-bottom: env(safe-area-inset-bottom); position: sticky; top: 0; overflow-y: auto; border-right: .75px solid var(--line); -webkit-overflow-scrolling: touch; }
   .sidein { padding: 0 24px 40px; }
   .sidein h1 { font-size: 32px; }
   .sidein .row .name { font-size: 18px; }
@@ -888,4 +888,17 @@ body.pres .drlive { padding-top: calc(14px + env(safe-area-inset-top)); }
   :root { --side: 340px; }
   .songbody { --bfs: calc(var(--fs) + 5px); }
 }
-.scsys { max-width: 760px; margin-left: auto; margin-right: auto; }
+.scsys { max-width: 820px; margin-left: auto; margin-right: auto; }
+/* lista lateral (iPad horizontal y compu): más compacta para que se vea todo sin bajar tanto */
+@media (min-width: 900px) {
+  .side .top { padding-top: 14px; }
+  .side .sidein h1, .sidein h1 { font-size: 28px; }
+  .side .instbar { margin: 8px 0 12px; }
+  .side .pubcard { padding: 12px 16px; margin-bottom: 10px; }
+  .side .pubcard .pubd { font-size: 20px; margin: 2px 0; }
+  .side .armrow { gap: 8px; margin-bottom: 8px; }
+  .side .armrow .armbtn { gap: 6px; padding: 10px 12px; }
+  .side .armrow .armbtn .at b { font-size: 17px; }
+  .side .armrow .armbtn .at small { display: none; }
+  .side .chips { margin-top: 10px; }
+}

@@ -6,7 +6,7 @@
   /* ---------- versión para vientos: la misma app, con las notas del compendio en lugar de los acordes ---------- */
   var VI = window.APP_MODE === 'vientos', NS = window.APP_NS || '';
   // número de versión de la app; debe ser igual al de sw.js (cancionero-vNN) y sube con cada actualización
-  var APP_VER = 33;
+  var APP_VER = 34;
   // instrumento: las notas del compendio están escritas para sax alto (Mi♭); w = semitonos del sonido real a lo escrito; off = semitonos desde lo escrito para sax alto
   var VINST = { alto: { n: 'Sax alto', t: 'Mi♭', w: 9, off: 0 }, tenor: { n: 'Sax tenor', t: 'Si♭', w: 2, off: 5 }, soprano: { n: 'Sax soprano', t: 'Si♭', w: 2, off: 5 }, trompeta: { n: 'Trompeta', t: 'Si♭', w: 2, off: 5 }, flauta: { n: 'Flauta', t: 'Do', w: 0, off: 3 }, concierto: { n: 'Concierto', t: 'Do', w: 0, off: 3 } };
   var VINST_ORDER = ['alto', 'tenor', 'soprano', 'trompeta', 'flauta'];
@@ -4223,8 +4223,9 @@
     for (i = 0; i < 5; i++) lines += '<line x1="6" y1="' + (52 + i * 10) + '" x2="' + xEnd + '" y2="' + (52 + i * 10) + '" stroke-width="1.1"/>';
     return '<svg class="scsys" viewBox="0 0 ' + W + ' 122" role="img" aria-label="Pentagrama"><g stroke="currentColor" fill="currentColor" stroke-width="1.4">' + lines + g + '</g></svg>';
   }
+  function scWidth() { return window.innerWidth >= 700 ? 620 : SC_W; }   // en tableta y computadora caben más compases por renglón y la partitura no se ve gigante
   function scScoreHtml(P, part) {
-    var ms = scMeasures(P, part), rows = [], cur = [], sum = 0, hdr, avail, out = '', i, W = SC_W;
+    var ms = scMeasures(P, part), rows = [], cur = [], sum = 0, hdr, avail, out = '', i, W = scWidth();
     ms.forEach(function (M, idx) {
       hdr = 48 + 11 * Math.abs(part.key || 0) + 8 + ((cur[0] ? cur[0].tsShow : M.tsShow) ? 26 : 0); avail = W - hdr - 8;
       var w = M.w0 + (M.tsShow && cur.length ? 26 : 0);
@@ -4518,8 +4519,10 @@
   document.addEventListener('toggle', function (e) { var t = e.target; if (t && t.getAttribute && t.getAttribute('data-trk')) state.trOpen[t.getAttribute('data-trk')] = t.open; }, true);
   document.addEventListener('keydown', function (e) { var t = e.target; if (t && t.classList && t.classList.contains('ck') && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); t.click(); } });
   var wasWide = isWide(), fitT = 0;
+  var wasSc = scWidth();
   window.addEventListener('resize', function () {
     var w = isWide(); if (w !== wasWide) { wasWide = w; render(); return; }
+    var sw = scWidth(); if (sw !== wasSc) { wasSc = sw; if (route().name === 'partitura') { render(); return; } }
     measureTools(); clearTimeout(fitT); fitT = setTimeout(fitSong, 120);   // al hacer zoom o girar la pantalla se vuelve a ajustar
   });
   if (window.matchMedia) { try { window.matchMedia('(prefers-color-scheme: light)').addEventListener('change', function () { if (state.theme === 'auto') applyTheme(); }); } catch (e) {} }
