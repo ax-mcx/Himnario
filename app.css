@@ -870,3 +870,22 @@ body.pres .drlive { padding-top: calc(14px + env(safe-area-inset-top)); }
 .scsys .sce.nx { color: #6aa7ff; }
 .scsys .scbg { fill: transparent; }
 .scsys .scbg.on { fill: rgba(245, 179, 1, .16); }
+.ver-help { font-size: 13px; line-height: 1.45; margin: 8px 0 14px; }
+
+/* ---- iPad Pro 11" y pantallas táctiles ---- */
+@media (pointer: coarse) {
+  .tag { padding: 9px 14px; font-size: 14px; }
+  .chip { padding: 10px 16px; }
+  .ck { padding: 8px .12em; margin: -8px -.12em; }
+}
+/* iPad Pro 11" vertical (834 px): letra un poco más grande para leer de lejos en el atril */
+@media (min-width: 800px) and (max-width: 899px) {
+  .songbody { --bfs: calc(var(--fs) + 5px); }
+  .wrap { max-width: 800px; }
+}
+/* iPad Pro 11" horizontal (1194 px): más espacio para la letra */
+@media (min-width: 1100px) and (max-width: 1299px) {
+  :root { --side: 340px; }
+  .songbody { --bfs: calc(var(--fs) + 5px); }
+}
+.scsys { max-width: 760px; margin-left: auto; margin-right: auto; }

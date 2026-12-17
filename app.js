@@ -6,7 +6,7 @@
   /* ---------- versión para vientos: la misma app, con las notas del compendio en lugar de los acordes ---------- */
   var VI = window.APP_MODE === 'vientos', NS = window.APP_NS || '';
   // número de versión de la app; debe ser igual al de sw.js (cancionero-vNN) y sube con cada actualización
-  var APP_VER = 31;
+  var APP_VER = 32;
   // instrumento: las notas del compendio están escritas para sax alto (Mi♭); w = semitonos del sonido real a lo escrito; off = semitonos desde lo escrito para sax alto
   var VINST = { alto: { n: 'Sax alto', t: 'Mi♭', w: 9, off: 0 }, tenor: { n: 'Sax tenor', t: 'Si♭', w: 2, off: 5 }, soprano: { n: 'Sax soprano', t: 'Si♭', w: 2, off: 5 }, trompeta: { n: 'Trompeta', t: 'Si♭', w: 2, off: 5 }, flauta: { n: 'Flauta', t: 'Do', w: 0, off: 3 }, concierto: { n: 'Concierto', t: 'Do', w: 0, off: 3 } };
   var VINST_ORDER = ['alto', 'tenor', 'soprano', 'trompeta', 'flauta'];
@@ -3776,25 +3776,42 @@
       else if (t.hasAttribute('data-close')) b.remove();
     });
   }
+  // actualización a la fuerza: baja de nuevo la app saltándose cualquier copia vieja (del teléfono y del navegador), borra las copias guardadas y se reinicia
+  function hardUpdate(btn) {
+    var say = function (t) { if (btn) btn.textContent = t; }, back = function (t) { say(t); if (btn) setTimeout(function () { btn.disabled = false; say('Actualizar la app'); }, 3500); };
+    if (btn) btn.disabled = true;
+    if (navigator.onLine === false) { back('Sin internet: conéctate y vuelve a intentar'); return; }
+    say('Descargando lo más nuevo…');
+    var abs = function (u) { try { return new URL(u, location.href).href; } catch (e) { return ''; } };
+    var urls = [].slice.call(document.querySelectorAll('script[src],link[rel=stylesheet],link[rel=manifest]')).map(function (n) { return n.src || n.href; })
+      .concat([location.href.split('#')[0], abs('sw.js'), abs('cantos.cifrado.json'), abs(VI ? '../listas.json' : 'listas.json')]);
+    var got = 0;
+    Promise.all(urls.filter(Boolean).map(function (u) { return fetch(u, { cache: 'reload' }).then(function (r) { if (r && r.ok) got++; }).catch(function () {}); })).then(function () {
+      if (!got) { back('No se pudo descargar. Revisa tu internet'); return; }
+      say('Borrando copias viejas…');
+      var regs = navigator.serviceWorker && navigator.serviceWorker.getRegistrations ? navigator.serviceWorker.getRegistrations().then(function (rs) { return Promise.all(rs.map(function (r) { return r.unregister(); })); }) : Promise.resolve();
+      var cch = window.caches && caches.keys ? caches.keys().then(function (ks) { return Promise.all(ks.filter(function (k) { return /^(cancionero|vientos)-/.test(k); }).map(function (k) { return caches.delete(k); })); }) : Promise.resolve();
+      return Promise.all([regs, cch]).then(function () {
+        say('Reiniciando…');
+        try { sessionStorage.setItem('c_justupd', '1'); } catch (e) {}
+        setTimeout(function () { location.reload(); }, 400);
+      });
+    }).catch(function () { back('No se pudo actualizar. Intenta otra vez'); });
+  }
   function sheetAjustes() {
-    var b = sheet('<h2>Ajustes</h2><div class="lbl">Modo</div>' + opts('tema', state.theme, [['dark', 'Nocturno'], ['light', 'Claro'], ['auto', 'Automático']]) + '<div class="lbl">Versión de la app</div><div class="ver-row">Tienes la <b>v' + APP_VER + '</b> <span class="ver-msg" data-vermsg>Comprobando…</span></div><button class="btn ghost" data-actualizar hidden>Actualizar ahora</button><button class="btn ghost close" data-close>Cerrar</button>');
+    var b = sheet('<h2>Ajustes</h2><div class="lbl">Modo</div>' + opts('tema', state.theme, [['dark', 'Nocturno'], ['light', 'Claro'], ['auto', 'Automático']]) + '<div class="lbl">Versión de la app</div><div class="ver-row">Tienes la <b>v' + APP_VER + '</b> <span class="ver-msg" data-vermsg>Comprobando…</span></div><button class="btn" data-actualizar>Actualizar la app</button><p class="mut ver-help">Si algo no carga bien o ves una versión vieja, toca aquí: borra las copias guardadas de la app, baja lo último de internet y se reinicia sola. Tus cantos, tu lista y tus ajustes se quedan.</p><button class="btn ghost close" data-close>Cerrar</button>');
     // compara con la versión publicada (sw.js, siempre pidiéndolo a internet)
     var vm = b.querySelector('[data-vermsg]'), vb = b.querySelector('[data-actualizar]');
     fetch((VI ? '../' : '') + 'sw.js?v=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.text() : Promise.reject(); }).then(function (txt) {
       var m = /cancionero-v(\d+)/.exec(txt); if (!m) return Promise.reject();
       var live = parseInt(m[1], 10);
-      if (live > APP_VER) { vm.textContent = '· hay una nueva (v' + live + ')'; vb.hidden = false; }
+      if (live > APP_VER) { vm.textContent = '· hay una nueva (v' + live + ')'; vb.textContent = 'Actualizar a la v' + live; }
       else vm.textContent = '· estás al día ✓';
     }).catch(function () { vm.textContent = '· sin internet, no se pudo comprobar'; });
     b.addEventListener('click', function (e) {
       var t = e.target, a;
       if (t.hasAttribute('data-actualizar')) {
-        t.disabled = true; t.textContent = 'Actualizando…';
-        var go = function () { setTimeout(function () { location.reload(); }, 2500); };
-        // vuelve a pedir los archivos de la app para que el teléfono guarde los nuevos, y recarga
-        var urls = [].slice.call(document.querySelectorAll('script[src],link[rel=stylesheet]')).map(function (n) { return n.src || n.href; }).concat([location.href]);
-        urls.forEach(function (u) { fetch(u, { cache: 'reload' }).catch(function () {}); });
-        if (navigator.serviceWorker && navigator.serviceWorker.getRegistration) navigator.serviceWorker.getRegistration().then(function (r) { if (r) r.update().catch(function () {}); go(); }, go); else go();
+        hardUpdate(t);
       }
       else if ((a = t.getAttribute('data-tema'))) { state.theme = a; save(); b.remove(); render(); sheetAjustes(); }
       else if (t.hasAttribute('data-borrar')) { if (confirm('¿Borrar los cantos guardados en este dispositivo? Podrás volver a importarlos.')) { LS.del('cantos'); LS.del('ckey'); state.songs = []; state.byId = {}; state.total = 0; b.remove(); render(); } }
@@ -4522,9 +4539,13 @@
   if (!G0) showChooser(true);
   if (!state.total) { var gp = ''; try { gp = localStorage.getItem('c_gpw') || ''; } catch (e) {} if (gp && hasCrypto() && !(window.CANTOS_PRELOAD)) unlock(gp); } else tryGoto();
   loadPub();
+  try { if (sessionStorage.getItem('c_justupd')) { sessionStorage.removeItem('c_justupd'); setTimeout(function () { toast('Lista: ya tienes la v' + APP_VER); }, 700); } } catch (e) {}
   refreshCantos(false);
   try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
-    window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
+    var hadCtl = !!navigator.serviceWorker.controller, t0 = Date.now();
+    // cuando llega una versión nueva: si la app acaba de abrirse se reinicia sola con lo nuevo; si ya llevas rato usándola, solo avisa
+    navigator.serviceWorker.addEventListener('controllerchange', function () { if (!hadCtl) return; if (Date.now() - t0 < 15000) location.reload(); else toast('Hay una versión nueva. Ciérrala y ábrela, o toca «Actualizar la app» en Ajustes'); });
+    window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(function (reg) { document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') reg.update().catch(function () {}); }); }).catch(function () {}); });
   }
 })();
