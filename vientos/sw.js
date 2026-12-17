@@ -1,6 +1,6 @@
 // Cancionero · Vientos. Funciona sin internet. Vive en /vientos/ y comparte el sitio con el cancionero principal:
 // por eso solo toca sus propias copias (las que empiezan con "vientos-").
-var VERSION = 'vientos-v15';
+var VERSION = 'vientos-v16';
 var SHELL = ['./', 'index.html', '../app.css', '../app.js', 'manifest.webmanifest', '../icons/icon-180.png', '../icons/icon-192.png', '../icons/icon-512.png'];
 
 self.addEventListener('install', function (e) {
@@ -17,7 +17,7 @@ self.addEventListener('fetch', function (e) {
   var url = new URL(req.url);
   if (url.origin !== location.origin) return;
   // las listas del equipo y los cantos: primero internet (para ver lo más nuevo) y, sin conexión, lo último guardado
-  if (/(listas|cantos\.cifrado)\.json$/.test(url.pathname)) {
+  if (/((listas|cantos\.cifrado)\.json|\/sw\.js)$/.test(url.pathname)) {
     e.respondWith(fetch(req).then(function (res) {
       if (res && res.ok) { var copy = res.clone(); caches.open(VERSION).then(function (c) { c.put(req, copy); }); }
       return res;
