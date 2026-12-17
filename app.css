@@ -851,3 +851,22 @@ body.pres .drlive { padding-top: calc(14px + env(safe-area-inset-top)); }
 .vlv { width: 66px; height: 30px; color: var(--fg); }
 .sxf { width: 70px; height: 62px; color: var(--fg); }
 .lncap.nocaps { text-transform: none; letter-spacing: .02em; font-size: 13px; }
+
+.ver-row { font-size: 14px; color: var(--fg); margin: 0 0 10px; }
+.ver-row .ver-msg { color: var(--mut); }
+.btn[hidden] { display: none; }
+
+.lnfig .lnkb, .lnfig .lnfret { display: block; margin: 0 auto; width: 100%; max-width: 560px; height: auto; }
+.lnfig .lnkb + .lncap, .lnfig .lnfret + .lncap { margin-top: 8px; }
+
+/* partituras */
+.scwrap .scctl { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 14px; align-items: center; }
+.scbpm { font-weight: 700; min-width: 72px; text-align: center; font-variant-numeric: tabular-nums; }
+.scnote { font-size: 13px; margin: -6px 0 12px; }
+.scact { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin: 6px 0 18px; }
+.scscore { margin-top: 8px; }
+.scsys { display: block; width: 100%; height: auto; margin: 2px 0 10px; color: var(--fg); user-select: none; }
+.scsys .sce.on { color: #f5b301; }
+.scsys .sce.nx { color: #6aa7ff; }
+.scsys .scbg { fill: transparent; }
+.scsys .scbg.on { fill: rgba(245, 179, 1, .16); }
