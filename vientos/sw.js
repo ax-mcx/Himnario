@@ -1,7 +1,7 @@
 // Cancionero - Vientos. Funciona sin internet. Vive en /vientos/ y comparte el sitio con el cancionero principal:
 // por eso solo toca sus propias copias (las que empiezan con "vientos-").
 // Con internet siempre se abre lo mas nuevo; sin internet (o si tarda mucho) se abre la copia guardada.
-var VERSION = 'vientos-v19';
+var VERSION = 'vientos-v20';
 var SHELL = ['./', 'index.html', '../app.css', '../app.js', 'manifest.webmanifest', '../icons/icon-180.png', '../icons/icon-192.png', '../icons/icon-512.png'];
 var WAIT = 3000;   // milisegundos que se espera a internet antes de abrir la copia guardada
 
