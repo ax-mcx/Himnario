@@ -6,7 +6,7 @@
   /* ---------- versión para vientos: la misma app, con las notas del compendio en lugar de los acordes ---------- */
   var VI = window.APP_MODE === 'vientos', NS = window.APP_NS || '';
   // número de versión de la app; debe ser igual al de sw.js (cancionero-vNN) y sube con cada actualización
-  var APP_VER = 32;
+  var APP_VER = 33;
   // instrumento: las notas del compendio están escritas para sax alto (Mi♭); w = semitonos del sonido real a lo escrito; off = semitonos desde lo escrito para sax alto
   var VINST = { alto: { n: 'Sax alto', t: 'Mi♭', w: 9, off: 0 }, tenor: { n: 'Sax tenor', t: 'Si♭', w: 2, off: 5 }, soprano: { n: 'Sax soprano', t: 'Si♭', w: 2, off: 5 }, trompeta: { n: 'Trompeta', t: 'Si♭', w: 2, off: 5 }, flauta: { n: 'Flauta', t: 'Do', w: 0, off: 3 }, concierto: { n: 'Concierto', t: 'Do', w: 0, off: 3 } };
   var VINST_ORDER = ['alto', 'tenor', 'soprano', 'trompeta', 'flauta'];
@@ -4414,7 +4414,7 @@
     }
     if ((a = el.getAttribute('data-go'))) {
       if (r.name === 'inicio') state.homeY = window.scrollY;
-      if (r.name !== 'c') state.origin = location.hash || '#/'; else if (el.closest('.side')) state.origin = '#/';
+      if (r.name !== 'c' && r.name !== 'partitura') state.origin = location.hash || '#/'; else if (el.closest('.side')) state.origin = '#/';
       go('/' + a); return;
     }
     if ((a = el.getAttribute('data-filter'))) { state.filter = a; refreshList(); return; }
