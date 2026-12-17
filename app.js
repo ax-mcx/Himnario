@@ -6,7 +6,7 @@
   /* ---------- versión para vientos: la misma app, con las notas del compendio en lugar de los acordes ---------- */
   var VI = window.APP_MODE === 'vientos', NS = window.APP_NS || '';
   // número de versión de la app; debe ser igual al de sw.js (cancionero-vNN) y sube con cada actualización
-  var APP_VER = 34;
+  var APP_VER = 35;
   // instrumento: las notas del compendio están escritas para sax alto (Mi♭); w = semitonos del sonido real a lo escrito; off = semitonos desde lo escrito para sax alto
   var VINST = { alto: { n: 'Sax alto', t: 'Mi♭', w: 9, off: 0 }, tenor: { n: 'Sax tenor', t: 'Si♭', w: 2, off: 5 }, soprano: { n: 'Sax soprano', t: 'Si♭', w: 2, off: 5 }, trompeta: { n: 'Trompeta', t: 'Si♭', w: 2, off: 5 }, flauta: { n: 'Flauta', t: 'Do', w: 0, off: 3 }, concierto: { n: 'Concierto', t: 'Do', w: 0, off: 3 } };
   var VINST_ORDER = ['alto', 'tenor', 'soprano', 'trompeta', 'flauta'];
@@ -4224,15 +4224,24 @@
     return '<svg class="scsys" viewBox="0 0 ' + W + ' 122" role="img" aria-label="Pentagrama"><g stroke="currentColor" fill="currentColor" stroke-width="1.4">' + lines + g + '</g></svg>';
   }
   function scWidth() { return window.innerWidth >= 700 ? 620 : SC_W; }   // en tableta y computadora caben más compases por renglón y la partitura no se ve gigante
+  function scBpr() { var v = 0; try { v = parseInt(localStorage.getItem('c_scbpr') || '0', 10) || 0; } catch (e) {} return v >= 2 && v <= 5 ? v : 0; }
   function scScoreHtml(P, part) {
-    var ms = scMeasures(P, part), rows = [], cur = [], sum = 0, hdr, avail, out = '', i, W = scWidth();
-    ms.forEach(function (M, idx) {
-      hdr = 48 + 11 * Math.abs(part.key || 0) + 8 + ((cur[0] ? cur[0].tsShow : M.tsShow) ? 26 : 0); avail = W - hdr - 8;
-      var w = M.w0 + (M.tsShow && cur.length ? 26 : 0);
-      if (cur.length && sum + w > avail) { rows.push(cur); cur = []; sum = 0; w = M.w0; }
-      cur.push(M); sum += w;
-    });
-    if (cur.length) rows.push(cur);
+    var ms = scMeasures(P, part), rows = [], cur = [], sum = 0, hdr, avail, out = '', i, W = scWidth(), N = scBpr(), kw = 48 + 11 * Math.abs(part.key || 0) + 8;
+    if (N) {   // el usuario eligió cuántos compases por renglón: se agrupan así y la hoja se ensancha lo necesario para que quepan
+      ms.forEach(function (M, idx) { if (cur.length >= N) { rows.push(cur); cur = []; } cur.push(M); });
+      if (cur.length) rows.push(cur);
+      W = 380;
+      rows.forEach(function (r) { var need = kw + (r[0].tsShow ? 26 : 0) + 8; r.forEach(function (M, k) { need += M.w0 + (k && M.tsShow ? 26 : 0); }); if (need + 8 > W) W = need + 8; });
+      W = Math.ceil(W);
+    } else {
+      ms.forEach(function (M, idx) {
+        hdr = kw + ((cur[0] ? cur[0].tsShow : M.tsShow) ? 26 : 0); avail = W - hdr - 8;
+        var w = M.w0 + (M.tsShow && cur.length ? 26 : 0);
+        if (cur.length && sum + w > avail) { rows.push(cur); cur = []; sum = 0; w = M.w0; }
+        cur.push(M); sum += w;
+      });
+      if (cur.length) rows.push(cur);
+    }
     rows.forEach(function (r, n) { out += scStaffRow(P, part, r, n === 0, n === rows.length - 1, n === rows.length - 1, W); });
     return out;
   }
@@ -4256,6 +4265,7 @@
     h += '<div class="lbl">Parte</div><div class="scctl">' + P.parts.map(function (p) { return chip(p.id === S.part, 'part:' + p.id, esc(p.n)); }).join('') + '</div>';
     if (part.note) h += '<p class="mut scnote">' + esc(part.note) + '</p>';
     h += '<div class="lbl">Qué tocar</div><div class="scctl">' + chip(S.sec === 'all', 'sec:all', 'Todo') + secs.map(function (x) { return chip(S.sec === x.k, 'sec:' + x.k, esc(x.k)); }).join('') + '</div>';
+    h += '<div class="lbl">Compases por renglón</div><div class="scctl">' + chip(!scBpr(), 'bpr:0', 'Automático') + [3, 4, 5].map(function (n) { return chip(scBpr() === n, 'bpr:' + n, String(n)); }).join('') + '</div>';
     h += '<div class="lbl">Cómo</div><div class="scctl">' + chip(S.mode === 'auto', 'mode:auto', 'La app la toca') + chip(S.mode === 'tap', 'mode:tap', 'Yo la toco, nota por nota') + '</div>';
     h += '<div class="scctl"><button class="chip" data-sc="tempo:-5" aria-label="Más lento">−</button><span class="scbpm">♩ = ' + S.tempo + '</span><button class="chip" data-sc="tempo:5" aria-label="Más rápido">+</button>' + (S.part === 'ac' ? '' : chip(S.back, 'back', 'Con acordes de fondo')) + '</div>';
     if (S.mode === 'auto') h += '<div class="scact"><button class="btn" id="scgo" data-sc="go">' + (S.playing ? '■ Detener' : '▶ Escuchar') + '</button></div>';
@@ -4350,6 +4360,7 @@
     else if (act === 'mode') S.mode = v;
     else if (act === 'tempo') S.tempo = Math.max(30, Math.min(140, S.tempo + (+v)));
     else if (act === 'back') S.back = !S.back;
+    else if (act === 'bpr') { try { if (+v) localStorage.setItem('c_scbpr', v); else localStorage.removeItem('c_scbpr'); } catch (e) {} }
     S.tapList = null; S.tap = 0; S.nxId = '';
     keepScroll(render);
   }
