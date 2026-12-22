@@ -3,6 +3,37 @@
   "nota": "Listas del equipo. Se publican junto con la app: todos las ven al abrir el cancionero. Solo llevan nombres de cantos y tonos, nunca la letra.",
   "listas": [
     {
+      "fecha": "2026-12-27",
+      "items": [
+        { "t": "Celebra victorioso", "tono": "Em", "sec": "A", "n": "Juan Carlos Alvarado" },
+        { "t": "Contigo Conquistaremos", "tono": "Dm", "sec": "A", "n": "Barro de Dios" },
+        { "t": "¿Y qué hizo Dios?", "tono": "Dm", "sec": "A", "n": "Ebenezer Guatemala" },
+        { "t": "A Jehová", "tono": "Dm", "sec": "A", "n": "Ebenezer Chicago" },
+        { "t": "Grande eres Jehová", "tono": "Dm", "sec": "A", "n": "Ebenezer Guatemala" },
+        { "t": "Está cayendo de su gloria hoy aquí", "tono": "Dm", "sec": "A", "n": "Billy Bunster" },
+        { "t": "Voy a perder la compostura", "tono": "Dm", "sec": "A", "n": "Billy Bunster" },
+        { "t": "Adorarte", "tono": "Bb", "sec": "D", "n": "Ebenezer Guatemala" },
+        { "t": "Al que está sentado en el trono", "tono": "C", "sec": "D", "a": "Marcos Brunet", "n": "Marcos Brunet" },
+        { "t": "Agnus Dei", "tono": "C", "sec": "D", "n": "Marco Barrientos" },
+        { "t": "Con óleo de alegría", "tono": "Dm", "sec": "O", "n": "Aristides Méndez" }
+      ],
+      "privilegios": {}
+    },
+    {
+      "fecha": "2026-12-31",
+      "items": [
+        { "t": "Medley CCINT - Danza de amor", "tono": "Em", "sec": "A", "n": "Danza de amor, Cantos de liberación y La mesa · 155 bpm" },
+        { "t": "Danza de amor", "tono": "Em", "sec": "A" },
+        { "t": "Cantos de liberación", "tono": "Em", "sec": "A" },
+        { "t": "La mesa", "tono": "Am", "sec": "A" },
+        { "t": "Melodía de unción", "tono": "Am", "sec": "A" },
+        { "t": "La voz de mi amado", "tono": "Am", "sec": "A" },
+        { "t": "Libertad", "tono": "Cm", "sec": "A" },
+        { "t": "Yo soy una alabanza caminando", "tono": "C", "sec": "A" }
+      ],
+      "privilegios": {}
+    },
+    {
       "fecha": "2026-12-20",
       "items": [
         { "t": "Fuego", "tono": "Am", "sec": "A", "n": "Billy Bunster" },
