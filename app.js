@@ -4103,6 +4103,68 @@
   }
   function scMaster(ac) { if (!master) { master = ac.createGain(); master.gain.value = 1; master.connect(ac.destination); } }
 
+  /* piano de balada (de cola, cálido, con reverb de salón): se sintetiza en el aparato, sin archivos ni costo.
+     Cada nota se arma parcial por parcial, como una cuerda real: los armónicos se desafinan un poco hacia arriba (inarmonicidad),
+     los agudos se apagan antes que los graves, el martillo (de fieltro) golpea a 1/9 de la cuerda y cada toque sale un poco distinto */
+  function scAcc() { var v = 'pad'; try { v = localStorage.getItem('c_scacc') || 'pad'; } catch (e) {} return v === 'mix' || v === 'pno' ? v : 'pad'; }
+  function scPnBus(ac) {
+    if (master._pn) return master._pn;
+    var bus = ac.createGain(), dry = ac.createGain(), send = ac.createGain(), cv = ac.createConvolver(), ir, len, ch, d, i, k, y, c;
+    if (!ac._pnir) {
+      len = Math.floor(ac.sampleRate * 2.6); ir = ac.createBuffer(2, len, ac.sampleRate);
+      for (ch = 0; ch < 2; ch++) { d = ir.getChannelData(ch); y = 0; for (i = 0; i < len; i++) { k = i / len; c = 0.55 * Math.pow(1 - k, 1.6) + 0.04; y += ((Math.random() * 2 - 1) - y) * c; d[i] = y * Math.pow(1 - k, 2.6) * Math.min(1, i / (ac.sampleRate * 0.012)); } }   // cola de salón oscura: los agudos mueren primero
+      ac._pnir = ir;
+    }
+    cv.buffer = ac._pnir; dry.gain.value = 1; send.gain.value = 0.3;
+    bus.connect(dry); dry.connect(master); bus.connect(send); send.connect(cv); cv.connect(master);
+    return (master._pn = bus);
+  }
+  function scPnNote(m, t, dur, vel) {
+    var ac = actx, bus = scPnBus(ac), f = 440 * Math.pow(2, (m - 69) / 12), reg = Math.max(0, Math.min(1, (m - 28) / 60)), mine = master;
+    var tau = 14 * Math.exp(-reg * 1.7) + 1.4, end = t + Math.max(dur, 0.6), B = Math.min(0.02, 0.00007 * Math.pow(f / 110, 2));
+    var nmax = f < 160 ? 12 : f < 330 ? 9 : f < 700 ? 7 : f < 1400 ? 5 : 3, rel = ac.createGain(), lp = ac.createBiquadFilter(), n, fn, a, g, o, T, tail, p, pk = 0.24 * vel * (1.2 - reg * 0.5);
+    lp.type = 'lowpass'; lp.Q.value = 0.2;
+    lp.frequency.setValueAtTime(Math.min(7000, f * (2.2 + vel * 7)), t); lp.frequency.exponentialRampToValueAtTime(Math.max(f * 1.5, 420), t + 1.1);
+    rel.gain.setValueAtTime(1, end); rel.gain.exponentialRampToValueAtTime(0.0001, end + 1); lp.connect(rel); rel.connect(bus);
+    for (n = 1; n <= nmax; n++) {
+      fn = n * f * Math.sqrt(1 + B * n * n); if (fn > 8000) break;
+      a = pk * Math.abs(Math.sin(Math.PI * n * 0.111)) / Math.pow(n, 1.05) * Math.exp(-(n - 1) * (0.5 - 0.3 * vel));   // martillo suave: pocos armónicos altos
+      if (a < 0.0004) continue;
+      T = tau / (1 + 0.75 * (n - 1)); tail = a * 0.0006;
+      for (p = 0; p < (n <= 2 ? 2 : 1); p++) {                     // las dos primeras parciales: dos cuerdas casi iguales que laten despacio
+        o = ac.createOscillator(); g = ac.createGain(); o.type = 'sine';
+        o.frequency.value = fn + (p ? (Math.random() < 0.5 ? -1 : 1) * (0.25 + Math.random() * 0.5) : 0);
+        g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(a * (p ? 0.7 : 1), t + 0.004 + 0.003 * n);
+        g.gain.exponentialRampToValueAtTime(a * (p ? 0.7 : 1) * 0.45, t + 0.4); g.gain.exponentialRampToValueAtTime(Math.max(tail, 0.00005), t + 0.4 + T);
+        o.connect(g); g.connect(lp); o.start(t); o.stop(end + 1.05);
+      }
+    }
+    // golpe de fieltro: un soplo grave y breve
+    var nb = ac.createBuffer(1, Math.floor(ac.sampleRate * 0.05), ac.sampleRate), nd = nb.getChannelData(0), i, ns = ac.createBufferSource(), bp = ac.createBiquadFilter(), ng = ac.createGain();
+    for (i = 0; i < nd.length; i++) nd[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / nd.length, 3);
+    ns.buffer = nb; bp.type = 'bandpass'; bp.frequency.value = Math.min(1400, f * 1.8 + 120); bp.Q.value = 0.7; ng.gain.value = 0.1 * vel;
+    ns.connect(bp); bp.connect(ng); ng.connect(rel); ns.start(t);
+  }
+  // un acorde tocado como en una balada, suave: bajo, acorde arriba abierto con un arpegio breve y cada toque un poco distinto; si es largo se vuelve a tocar cada 4 tiempos
+  function scPnChord(mids, t, dur, vol, spb) {
+    var bass = mids[0], up = mids.slice(1).map(function (m) { return m > 65 ? m - 12 : m; }), hits = Math.max(1, Math.round(dur / (4 * spb) - 0.2)), step = dur / hits, h, i, tt, j = function (x) { return x * (0.85 + Math.random() * 0.3); };
+    for (h = 0; h < hits; h++) {
+      tt = t + h * step;
+      scPnNote(bass, tt, step, j(h ? 0.34 : 0.5) * vol);
+      for (i = 0; i < up.length; i++) scPnNote(up[i], tt + 0.025 + i * (0.014 + Math.random() * 0.012), step, j(h ? 0.27 : 0.4) * vol);
+    }
+  }
+  // el sonido de los acordes según la opción elegida: pad, pad + piano, o solo piano
+  function scChord(mids, t, dur, vol, spb) {
+    var a = scAcc(), mine = master;
+    if (a !== 'pno') scPad(mids, t, dur, a === 'mix' ? vol * 0.4 : vol);
+    if (a === 'pad') return;
+    // el piano se arma poco antes de sonar (así no se crean miles de notas de golpe en el teléfono); si se detiene, ya no se arma
+    var wait = (t - actx.currentTime - 2) * 1000;
+    if (wait <= 0) scPnChord(mids, t, dur, vol, spb || 0.8);
+    else setTimeout(function () { if (master === mine && mine) scPnChord(mids, t, dur, vol, spb || 0.8); }, wait);
+  }
+
   /* dibujo */
   function scW(d) { return 14 + 22 * Math.sqrt(d); }
   function scChordSvg(name, x, y) {
@@ -4266,6 +4328,7 @@
     if (part.note) h += '<p class="mut scnote">' + esc(part.note) + '</p>';
     h += '<div class="lbl">Qué tocar</div><div class="scctl">' + chip(S.sec === 'all', 'sec:all', 'Todo') + secs.map(function (x) { return chip(S.sec === x.k, 'sec:' + x.k, esc(x.k)); }).join('') + '</div>';
     h += '<div class="lbl">Compases por renglón</div><div class="scctl">' + chip(!scBpr(), 'bpr:0', 'Automático') + [3, 4, 5].map(function (n) { return chip(scBpr() === n, 'bpr:' + n, String(n)); }).join('') + '</div>';
+    if (S.part === 'ac' || S.back) h += '<div class="lbl">Sonido de los acordes</div><div class="scctl">' + chip(scAcc() === 'pad', 'acc:pad', 'Pad') + chip(scAcc() === 'mix', 'acc:mix', 'Pad + piano') + chip(scAcc() === 'pno', 'acc:pno', 'Piano') + '</div>';
     h += '<div class="lbl">Cómo</div><div class="scctl">' + chip(S.mode === 'auto', 'mode:auto', 'La app la toca') + chip(S.mode === 'tap', 'mode:tap', 'Yo la toco, nota por nota') + '</div>';
     h += '<div class="scctl"><button class="chip" data-sc="tempo:-5" aria-label="Más lento">−</button><span class="scbpm">♩ = ' + S.tempo + '</span><button class="chip" data-sc="tempo:5" aria-label="Más rápido">+</button>' + (S.part === 'ac' ? '' : chip(S.back, 'back', 'Con acordes de fondo')) + '</div>';
     if (S.mode === 'auto') h += '<div class="scact"><button class="btn" id="scgo" data-sc="go">' + (S.playing ? '■ Detener' : '▶ Escuchar') + '</button></div>';
@@ -4306,11 +4369,11 @@
     var spb = 60 / S.tempo, T = ac.currentTime + 0.15, vol = 0.78, part = S.part;
     mel.forEach(function (e) {
       var at = T + (e.t - skip) * spb;
-      if (isCh) { var cm = scChordMidi(e.ch); if (cm) scPad(cm, at, Math.max(0.4, e.d * spb), 1); return; }
+      if (isCh) { var cm = scChordMidi(e.ch); if (cm) scChord(cm, at, Math.max(0.4, e.d * spb), 1, spb); return; }
       if (e.dyn && SC_VOL[e.dyn]) vol = SC_VOL[e.dyn];
       if (e.midi != null) scVoice(e.midi, at, e.d * spb * 0.96, vol, part);
     });
-    back.forEach(function (e) { var cm = scChordMidi(e.ch); if (cm) scPad(cm, T + (e.t - skip) * spb, Math.max(0.4, e.d * spb), 0.8); });
+    back.forEach(function (e) { var cm = scChordMidi(e.ch); if (cm) scChord(cm, T + (e.t - skip) * spb, Math.max(0.4, e.d * spb), 0.8, spb); });
     S.run = { T: T, spb: spb, mel: mel, bt: bt, skip: skip, mi: 0, bi: 0, end: T + (mel.total - skip) * spb + 0.8, raf: 0, last: '' };
     S.playing = true; scUi();
     var tick = function () {
@@ -4340,11 +4403,11 @@
     if (!S.tapList.length) { var n0 = document.getElementById('sctapn'); if (n0) n0.textContent = 'Esta parte no tiene notas aquí.'; return; }
     if (S.tap >= S.tapList.length) { S.tap = 0; S.tapChord = -1; }
     scMaster(ac); e = S.tapList[S.tap++];
-    if (isCh) { cm = scChordMidi(e.ch); if (cm) scPad(cm, ac.currentTime + 0.02, Math.max(1.2, e.d * spb), 1); }
+    if (isCh) { cm = scChordMidi(e.ch); if (cm) scChord(cm, ac.currentTime + 0.02, Math.max(1.2, e.d * spb), 1, spb); }
     else {
       scVoice(e.midi, ac.currentTime + 0.02, Math.max(0.6, e.d * spb), SC_VOL[e.dyn] || 0.78, S.part);
       var bi = -1; S.tapBack.forEach(function (c, i) { if (c.t <= e.t + 1e-6) bi = i; });
-      if (bi >= 0 && bi !== S.tapChord) { S.tapChord = bi; cm = scChordMidi(S.tapBack[bi].ch); if (cm) scPad(cm, ac.currentTime + 0.02, Math.max(2, S.tapBack[bi].d * spb), 0.8); }
+      if (bi >= 0 && bi !== S.tapChord) { S.tapChord = bi; cm = scChordMidi(S.tapBack[bi].ch); if (cm) scChord(cm, ac.currentTime + 0.02, Math.max(2, S.tapBack[bi].d * spb), 0.8, spb); }
     }
     S.nxId = S.tap < S.tapList.length ? S.tapList[S.tap].id : '';
     scMark(e.id, e.bar, true); scUi();
@@ -4360,6 +4423,7 @@
     else if (act === 'mode') S.mode = v;
     else if (act === 'tempo') S.tempo = Math.max(30, Math.min(140, S.tempo + (+v)));
     else if (act === 'back') S.back = !S.back;
+    else if (act === 'acc') { try { if (v === 'pad') localStorage.removeItem('c_scacc'); else localStorage.setItem('c_scacc', v); } catch (e) {} }
     else if (act === 'bpr') { try { if (+v) localStorage.setItem('c_scbpr', v); else localStorage.removeItem('c_scbpr'); } catch (e) {} }
     S.tapList = null; S.tap = 0; S.nxId = '';
     keepScroll(render);
