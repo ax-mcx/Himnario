@@ -3,6 +3,22 @@
   "nota": "Listas del equipo. Se publican junto con la app: todos las ven al abrir el cancionero. Solo llevan nombres de cantos y tonos, nunca la letra.",
   "listas": [
     {
+      "fecha": "2027-01-03",
+      "items": [
+        { "t": "Medley CCINT - Danza de amor", "tono": "Em", "sec": "A", "n": "Danza de amor (Em), Cantos de liberación (Bm) y La mesa (Am) · 155 bpm" },
+        { "t": "Melodía de unción", "tono": "Am", "sec": "A" },
+        { "t": "La voz de mi amado", "tono": "Am", "sec": "A" },
+        { "t": "Libertad", "tono": "Cm", "sec": "A" },
+        { "t": "Yo soy una alabanza caminando", "tono": "C", "sec": "A" },
+        { "t": "Todo mi ser", "tono": "Cm", "sec": "A", "n": "Leonardo Díaz" },
+        { "t": "Adorarte", "tono": "Bb", "sec": "D", "n": "Ebenezer Guatemala · sube a C" },
+        { "t": "Beso tus pies", "tono": "C", "sec": "D", "n": "Marcos Brunet" },
+        { "t": "Eres digno de adorar", "tono": "D", "sec": "D" },
+        { "t": "Te exalto", "tono": "D", "sec": "D" }
+      ],
+      "privilegios": {}
+    },
+    {
       "fecha": "2026-12-27",
       "items": [
         { "t": "Celebra victorioso", "tono": "Em", "sec": "A", "n": "Juan Carlos Alvarado" },
