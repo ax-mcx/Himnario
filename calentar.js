@@ -19,7 +19,7 @@
   var out = null, nbuf = null;
   function ctx() {
     var a = B.audio(); if (!a) { B.toast('Este navegador no puede reproducir sonido.'); return null; }
-    if (!out || out.context !== a) { out = a.createGain(); out.gain.value = 0.9; out.connect(a.destination); nbuf = null; }
+    if (!out || out.context !== a) { out = a.createGain(); out.gain.value = 1; out.connect(a.destination); nbuf = null; }
     return a;
   }
   function noise(a) { if (!nbuf) { nbuf = a.createBuffer(1, Math.floor(a.sampleRate * 0.15), a.sampleRate); var d = nbuf.getChannelData(0); for (var i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; } return nbuf; }
@@ -39,11 +39,11 @@
   }
   // piano ligero (dos osciladores por nota) para los ejercicios: suena limpio aunque salgan muchas notas por segundo
   function pn(a, m, t, dur, vel) {
-    var f = 440 * Math.pow(2, (m - 69) / 12), g = a.createGain(), o1 = a.createOscillator(), o2 = a.createOscillator(), g2 = a.createGain(), end = t + Math.max(dur, 0.3);
-    o1.type = 'sine'; o1.frequency.value = f; o2.type = 'triangle'; o2.frequency.value = f * 2; g2.gain.value = 0.22;
-    o1.connect(g); o2.connect(g2); g2.connect(g); g.connect(out);
-    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.3 * vel, t + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, end + 0.25);
-    o1.start(t); o2.start(t); o1.stop(end + 0.3); o2.stop(end + 0.3);
+    // los graves casi no se oyen en las bocinas del celular: se refuerzan sus armónicos (2.º a 5.º) y se sube un poco el volumen de las notas bajas
+    var f = 440 * Math.pow(2, (m - 69) / 12), g = a.createGain(), end = t + Math.max(dur, 0.3), boost = 1 + Math.max(0, 64 - m) / 20, amps = [1, 0.7, 0.5, 0.3, 0.15], k, o, og;
+    for (k = 0; k < amps.length; k++) { o = a.createOscillator(); og = a.createGain(); o.type = "sine"; o.frequency.value = f * (k + 1); og.gain.value = amps[k]; o.connect(og); og.connect(g); o.start(t); o.stop(end + 0.3); }
+    g.connect(out);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(Math.min(0.4, 0.16 * vel * boost), t + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, end + 0.25);
   }
   // nota de viento: diente de sierra suave con vibrato leve
   function wind(a, m, t, dur, vol) {
@@ -55,9 +55,9 @@
     o.start(t); lfo.start(t); o.stop(end + 0.1); lfo.stop(end + 0.1);
   }
   function glide(a, m1, m2, t, dur) {
-    var o = a.createOscillator(), g = a.createGain(); o.type = 'sine';
+    var o = a.createOscillator(), g = a.createGain(), lp = a.createBiquadFilter(); o.type = "sawtooth"; lp.type = "lowpass"; lp.frequency.value = 1800;
     o.frequency.setValueAtTime(440 * Math.pow(2, (m1 - 69) / 12), t); o.frequency.exponentialRampToValueAtTime(440 * Math.pow(2, (m2 - 69) / 12), t + dur / 2); o.frequency.exponentialRampToValueAtTime(440 * Math.pow(2, (m1 - 69) / 12), t + dur);
-    o.connect(g); g.connect(out); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.26, t + 0.1); g.gain.setValueAtTime(0.26, t + dur - 0.15); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); o.start(t); o.stop(t + dur + 0.05);
+    o.connect(lp); lp.connect(g); g.connect(out); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.22, t + 0.1); g.gain.setValueAtTime(0.22, t + dur - 0.15); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); o.start(t); o.stop(t + dur + 0.05);
   }
 
   /* ---------- reproductor de eventos (piano, viento, voz) y de la batería ---------- */
