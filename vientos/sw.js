@@ -1,9 +1,9 @@
 // Cancionero - Vientos. Funciona sin internet. Vive en /vientos/ y comparte el sitio con el cancionero principal:
 // por eso solo toca sus propias copias (las que empiezan con "vientos-").
 // Con internet siempre se abre lo mas nuevo; sin internet (o si tarda mucho) se abre la copia guardada.
-var VERSION = 'vientos-v22';
-var SHELL = ['./', 'index.html', '../app.css', '../app.js', 'manifest.webmanifest', '../icons/icon-180.png', '../icons/icon-192.png', '../icons/icon-512.png'];
-var WAIT = 3000;   // milisegundos que se espera a internet antes de abrir la copia guardada
+var VERSION = 'vientos-v24';
+var SHELL = ['./', 'index.html', '../app.css', '../app.js', '../calentar.js','manifest.webmanifest', '../icons/icon-180.png', '../icons/icon-192.png', '../icons/icon-512.png'];
+var WAIT = 700;   // milisegundos que se espera a internet antes de abrir la copia guardada (con mala señal la app abre al instante y se actualiza detrás para la próxima)
 
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(VERSION).then(function (c) { return c.addAll(SHELL.map(function (u) { return new Request(u, { cache: 'reload' }); })); }).then(function () { return self.skipWaiting(); }));
