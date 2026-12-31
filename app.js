@@ -6,7 +6,7 @@
   /* ---------- versión para vientos: la misma app, con las notas del compendio en lugar de los acordes ---------- */
   var VI = window.APP_MODE === 'vientos', NS = window.APP_NS || '';
   // número de versión de la app; debe ser igual al de sw.js (cancionero-vNN) y sube con cada actualización
-  var APP_VER = 44;
+  var APP_VER = 45;
   // instrumento: las notas del compendio están escritas para sax alto (Mi♭); w = semitonos del sonido real a lo escrito; off = semitonos desde lo escrito para sax alto
   var VINST = { alto: { n: 'Sax alto', t: 'Mi♭', w: 9, off: 0 }, tenor: { n: 'Sax tenor', t: 'Si♭', w: 2, off: 5 }, soprano: { n: 'Sax soprano', t: 'Si♭', w: 2, off: 5 }, trompeta: { n: 'Trompeta', t: 'Si♭', w: 2, off: 5 }, flauta: { n: 'Flauta', t: 'Do', w: 0, off: 3 }, concierto: { n: 'Concierto', t: 'Do', w: 0, off: 3 } };
   var VINST_ORDER = ['alto', 'tenor', 'soprano', 'trompeta', 'flauta'];
@@ -996,7 +996,7 @@
     var H = Math.max(180, Math.floor(lim - top - 12)), ch = [].slice.call(b.children), bs = [], tot = 0, fix = 0, i;
     var tp = ch.map(function (el) { return el.getBoundingClientRect().top; }), end = b.getBoundingClientRect().bottom;
     ch.forEach(function (el, j) {
-      var h = (j + 1 < ch.length ? tp[j + 1] : end) - tp[j], g = el.className === 'gap', m = g ? h : Math.min(h, el.querySelectorAll('.ln,.pl,.sec,.vg,.note-l,.kc,.sub-t').length * 7);
+      var h = (j + 1 < ch.length ? tp[j + 1] : end) - tp[j], g = el.className === 'gap', m = g ? h : Math.min(h, el.querySelectorAll('.ln,.pl,.sec,.vg,.nts,.kc,.sub-t').length * 7);
       bs.push({ h: h, m: m, g: g }); tot += h; fix += m;
     });
     var S = Math.max(1, tot - fix);
@@ -1050,8 +1050,38 @@
   function pgNav() {
     var nav = $('#pgnav'), p = state.pgS; if (!nav) return;
     if (!p || p.n < 2) { nav.hidden = true; return; }
-    nav.hidden = false;
+    nav.hidden = false; tapTip();
+    // el botón grande de abajo también pasa de hoja: primero las hojas y, al terminar, el siguiente canto
+    var sw = function (el, on, html) {
+      if (!el) return;
+      if (!el._o) el._o = { h: el.innerHTML, d: !!el.disabled, a: el.getAttribute('data-act'), l: el.getAttribute('aria-label'), e: el.classList.contains('end') };
+      var o = el._o, fw = !el.classList.contains('prev');
+      el.innerHTML = on ? html : o.h; if ('disabled' in el) el.disabled = on ? false : o.d;
+      el.classList.toggle('end', !on && o.e); el.classList.toggle('mut', !on && el.tagName === 'SPAN');
+      if (on) { el.setAttribute('data-act', fw ? 'pres-next' : 'pres-prev'); el.setAttribute('aria-label', fw ? 'Hoja siguiente' : 'Hoja anterior'); }
+      else { if (o.a) el.setAttribute('data-act', o.a); else el.removeAttribute('data-act'); if (o.l) el.setAttribute('aria-label', o.l); else el.removeAttribute('aria-label'); }
+    };
+    var mas = p.i < p.n - 1, nx = $('.tools.live .pnav.next'), nt = nx && nx.querySelector('b');
+    if (nx && nx._t == null) nx._t = nt && !nx.disabled ? nt.textContent : '';
+    sw(nx, mas, '<small>Pasar de hoja ▶︎</small><b class="serif">Hoja ' + (p.i + 2) + ' de ' + p.n + '</b>' + (nx && nx._t ? '<span>Después: ' + esc(nx._t) + '</span>' : ''));
+    sw($('.tools.live .pnav.prev'), p.i > 0, '◀︎<small>Hoja ' + p.i + '</small>');
+    sw($('.tools.live .tm-n'), mas, '<span class="serif">Hoja ' + (p.i + 2) + ' de ' + p.n + '</span> ▸');
     nav.innerHTML = '<button data-pg="-1" aria-label="Hoja anterior"' + (p.i <= 0 ? ' disabled' : '') + '>‹</button><span>Hoja ' + (p.i + 1) + ' de ' + p.n + '</span><button data-pg="1" aria-label="Hoja siguiente"' + (p.i >= p.n - 1 ? ' disabled' : '') + '>›</button>';
+  }
+  // en vivo: tocar el lado derecho del canto avanza y el izquierdo regresa (hoja por hoja, o bajando si el canto va corrido)
+  function tapTip() {
+    var n = LS.get('pgtip', 0); if (n >= 2 || state.tipOn) return;
+    state.tipOn = true; setTimeout(function () { if (!state.pres || $('.sheet-bg')) { state.tipOn = false; return; } LS.set('pgtip', n + 1); toast('Toca el lado derecho del canto para avanzar y el izquierdo para regresar'); }, 900);
+  }
+  function liveStep(d) { if (!(document.body.classList.contains('pg2') && state.pgS && state.pgS.n > 1 && pgMove(d))) presMove(d); }
+  function liveTap(e) {
+    var t = e.target; if (!state.pres || !t || !t.closest || !$('.songbody') || !t.closest('.song') || t.closest('button,a,input,select,textarea,summary,.vgl,.ck,[data-act],[data-go],[data-pg],.tools,.presbar,.qk,.panel,.cinta,.sheet-bg')) return;
+    var sel = window.getSelection && String(window.getSelection()); if (sel) return;
+    if (state.barOpen) { barSet(false); return; }
+    var d = e.clientX > window.innerWidth / 2 ? 1 : -1;
+    if (document.body.classList.contains('pg2')) { pgMove(d); return; }
+    var el = document.scrollingElement || document.documentElement, tl = $('.tools'), hd = $('.presbar'), vh = (tl ? tl.getBoundingClientRect().top : window.innerHeight) - (hd ? hd.getBoundingClientRect().bottom : 0);
+    if (el.scrollHeight > window.innerHeight + 8) window.scrollBy({ top: d * vh * 0.8, behavior: 'smooth' });
   }
   function pgMove(d) {
     var p = state.pgS, b = $('.songbody'); if (!p || !b) return false;
@@ -2705,35 +2735,47 @@
     h += '<div class="songbody' + (gu ? ' vn' : '') + '">';
     var cur = ctx, bl = '', blOn = false, run = [];
     // cada parte (estrofa, coro…) va en su propio bloque: en doble página pasa completa de un lado, sin cortarse
-    var blk = function () { flush(); if (bl) h += '<div class="blk">' + bl + '</div>'; bl = ''; blOn = false; };
+    var blk = function () { flush(); ntFlush(); if (bl) h += '<div class="blk">' + bl + '</div>'; bl = ''; blOn = false; };
     // vientos, primero las notas: los renglones de pura letra se juntan en una sola línea de guía (cómo empieza y cómo termina la parte); se abre con un toque
     var flush = function () { if (run.length) { bl += guideHtml(run); blOn = true; run = []; } };
+    // indicaciones (acentos, cortes, cambio de tono…): chicas y seguidas, una tras otra en el mismo renglón; si van solas después de una etiqueta (Intro) quedan junto a ella
+    var nts = [], ntPut = function (v) { var x = /^([^:]{2,70}):\s+(\S.*)$/.exec(v); nts.push('<span class="itn">' + (x ? '<i>' + esc(x[1]) + '</i> <b>' + esc(x[2]) + '</b>' : esc(v)) + '</span>'); };
+    var ntFlush = function () {
+      if (!nts.length) return;
+      var q = nts.join(''), sr = /<div class="sec">[^<]*<\/div>$/.exec(bl); nts = []; blOn = true;
+      bl = sr ? bl.slice(0, sr.index) + '<div class="srow">' + sr[0] + '<div class="nts">' + q + '</div></div>' : bl + '<div class="nts nb">' + q + '</div>';
+    };
+    var stHtml = function (t, k) { return '<div class="sub-t">' + esc(t) + (k ? '<b>' + esc(k) + '</b>' : '') + '</div>'; }, stK = '';
     var vk = { tonic: ctx.tonic, minor: ctx.minor, flats: ctx.flats }, bi = 0, hideSec = false;   // vientos: tono (escrito) de la parte que se está leyendo, para armar la 2.ª y 3.ª voz
     s.cuerpo.forEach(function (b) {
       bi++; vk.id = s.id + ':' + bi;
       if ((b.k === 'label' || b.k === 'sub') && b.wk) { var wp = parseKey(b.wk), wt = (wp.idx + shift + 120) % 12; vk = { tonic: wt, minor: wp.minor, flats: useFlats(wt, wp.minor) }; vk.id = s.id + ':' + bi; }
-      if (gu && isLyric(b)) { run.push(b.t); return; }
+      if (gu && isLyric(b)) { ntFlush(); run.push(b.t); return; }
       if (gu && b.k === 'blank' && run.length) { var nx = s.cuerpo.slice(bi).filter(function (x) { return x.k !== 'blank'; })[0]; if (nx && isLyric(nx)) return; }   // sigue la pura letra: es la misma guía
-      flush();
+      flush(); if (b.k !== 'note') ntFlush();
       if (b.k === 'label') {
         if (blOn) blk();
         // voz: una parte que solo trae acordes (intro, instrumental) no se muestra, ni el espacio que le sigue
         hideSec = LY && !s.cuerpo.slice(bi).some(function (x, j, a) { return x.k === 'line' && x.t.replace(/\[[^\]]*\]/g, '').trim() && a.slice(0, j).every(function (y) { return y.k !== 'label'; }); });
-        if (!hideSec) bl += '<div class="sec">' + esc(b.v) + '</div>';
+        if (!hideSec) { var sc = '<div class="sec">' + esc(b.v) + '</div>'; bl = /^<div class="sec">[^<]*<\/div>$/.test(bl) ? '<div class="srow">' + bl + sc + '</div>' : bl + sc; }   // dos etiquetas seguidas (canto del medley + su introducción): un solo renglón
       }
       else if (b.k === 'blank') { if (blOn) { blk(); if (!hideSec) h += '<div class="gap"></div>'; } }
-      else if (b.k === 'sub') { if (blOn) blk(); bl += '<div class="sub-t">' + esc(b.v) + '</div>'; }
-      else if (b.k === 'note') { blOn = true; if (!LY) bl += '<div class="note-l' + (b.br ? ' br' : '') + '">' + esc(tx(b.v, cur)) + '</div>'; }   // br = puente de armonía: se marca para que se vea dónde va (con voz no se muestra)
+      else if (b.k === 'sub') { if (blOn) blk(); bl += stHtml(b.v, stK); stK = ''; }
+      else if (b.k === 'note') { blOn = true; if (!LY) ntPut(tx(b.v, cur)); }   // con voz no se muestra
       else if (b.k === 'key') {
         var kk = parseKey(b.v);
         cur = mk((kk.idx + shift + 120) % 12, kk.minor, shift, state.notation);
         if (blOn) blk();
-        bl += '<div class="kc">Tono <span class="kn">' + esc(keyName(cur.tonic, kk.minor, cur)) + '</span></div>';
-        if (!LY) (b.notes || []).forEach(function (n) { bl += '<div class="note-l">' + esc(tx(n, cur)) + '</div>'; });
+        // el tono va en el mismo renglón que el nombre del canto del medley; si no hay nombre, en su propia línea delgada
+        var kt = keyName(cur.tonic, kk.minor, cur), sg = s.cuerpo.slice(bi).filter(function (x) { return x.k !== 'blank'; })[0], sp = /<div class="sub-t">([^<]*)<\/div>$/.exec(bl);
+        if (sg && sg.k === 'sub') stK = kt;
+        else if (sp) bl = bl.slice(0, sp.index) + '<div class="sub-t">' + sp[1] + '<b>' + esc(kt) + '</b></div>';
+        else bl += '<div class="kc">Tono <span class="kn">' + esc(kt) + '</span></div>';
+        if (!LY) (b.notes || []).forEach(function (n) { ntPut(tx(n, cur)); });
       } else if (b.k === 'line') {
         blOn = true;
         if (LY) { var ly = b.t.replace(/\[[^\]]*\]/g, '').replace(/\s+/g, ' ').trim(); if (ly) bl += '<div class="pl">' + esc(ly) + '</div>'; }   // voz: la letra sin acordes (si la línea era solo de acordes, no se muestra)
-        else bl += b.c ? chordLine(b.t, cur, voxOn ? vk : null) : '<div class="pl">' + esc(b.t) + '</div>';
+        else bl += b.c ? chordLine(b.t, cur, voxOn ? vk : null) : '<div class="pl' + (VI && !isLyric(b) ? ' ins' : '') + '">' + esc(b.t) + '</div>';
       }
     });
     blk();
@@ -3042,7 +3084,7 @@
   var HELP = {
     inicio: ['Himnario', 'Aquí están todos los cantos con letra y acordes.', ['Escribe en el buscador para encontrar un canto por su nombre o por una frase de su letra.', 'La lista empieza vacía: elige Alabanza, Adoración o Lista, y un tono (la nota y Mayor o Menor), o escribe una palabra. Con «Todos» ves el himnario completo.', '«Armar la lista» prepara la lista del domingo: fecha, cantos y orden.', '☰ Menú abre las listas, el metrónomo, los recursos y el círculo de quintas.', 'Toca un canto para abrirlo. En la vista Lista, toca ★ para quitarlo.']],
     cancion: ['Dentro de un canto', 'La letra con acordes, lista para tocar.', ['− y + suben o bajan medio tono. Si abriste el canto desde la lista del domingo, el tono se guarda ahí; en el himnario es temporal.', 'Toca un acorde para ver sus notas y cómo tocarlo en piano, guitarra, bajo, sax tenor o trompeta.', '«Más», junto al título, abre lo demás: ver acordes o melodía, partitura, voces y autor.', 'En el celular los botones de abajo se guardan solos: desliza la franja hacia arriba (o tócala) para abrirlos.', '«Voz» (en Más) guarda el tono de hombre y el de mujer.', 'Entrar: cómo pasar de este canto al siguiente.', 'Escalas y Progresión: abren una cinta delgada abajo, con las notas o los acordes del tono, sin tapar la letra.', 'Círculo: el círculo de quintas.', 'Tempo es el metrónomo. Notas cambia los acordes entre letras y números.', 'Recursos: acordes, escalas, jazz, círculo, tempo y entrar, en un panel.', 'En vivo: letra grande, pantalla encendida y el siguiente canto de la lista.', 'Aa: tamaño del texto y modo claro u oscuro.']],
-    vivo: ['Modo en vivo', 'Pensado para tocar sin salir de la pantalla.', ['El botón grande «Siguiente» pasa al canto que sigue; Anterior regresa.', 'Con teclado o pedal: flechas y espacio bajan la página y, al llegar al final, pasan de canto. Las teclas [ y ] cambian de canto.', 'La lupa (Buscar canto) salta a cualquier canto de la lista.', 'A− y A+ hacen la letra más chica o más grande; se queda guardado.', 'En el celular los botones de abajo se guardan solos: desliza la franja hacia arriba para abrirlos.', 'Abajo están − y + (tono), Tempo, Notas y Recursos.', 'La fila de arriba tiene Entrar, Escalas, Progresión y Círculo.', '«Más», junto al título, muestra la intro del canto y las demás opciones.', '✕ Salir regresa al canto normal.']],
+    vivo: ['Modo en vivo', 'Pensado para tocar sin salir de la pantalla.', ['Toca el lado derecho del canto para avanzar y el izquierdo para regresar. También puedes deslizar con el dedo.', 'El botón grande de abajo primero pasa las hojas («Hoja 2 de 3») y, al terminar, el canto que sigue; el de la izquierda regresa.', 'Con teclado o pedal: flechas y espacio bajan la página y, al llegar al final, pasan de canto. Las teclas [ y ] cambian de canto.', 'La lupa (Buscar canto) salta a cualquier canto de la lista.', 'A− y A+ hacen la letra más chica o más grande; se queda guardado.', 'En el celular los botones de abajo se guardan solos: desliza la franja hacia arriba para abrirlos.', 'Abajo están − y + (tono), Tempo, Notas y Recursos.', 'La fila de arriba tiene Entrar, Escalas, Progresión y Círculo.', '«Más», junto al título, muestra la intro del canto y las demás opciones.', '✕ Salir regresa al canto normal.']],
     lista: ['Lista del domingo', 'Los cantos de este domingo, en orden.', ['Van por parte: alabanza, adoración y ofrendas.', 'Entre cada dos cantos, «Cambio de tono» ayuda a pasar de uno al otro.', '«Presentar la lista» abre el modo en vivo.', '⤴ comparte la lista y «Guardar en listas anteriores» la archiva.', '«Armar lista» es para agregar cantos uno por uno.']],
     practica: ['Práctica', 'Un lugar para practicar e improvisar en cualquier tono.', ['Elige el tono arriba y enciende el pad: suena una nota larga y suave de fondo. Puedes cambiar su volumen y su tipo (Base, Acorde o Suave).', 'Progresiones: elige una y toca «Tocar en bucle». Cada acorde dura 4 tiempos, el pad cambia solo y ves el acorde que suena, sus notas y la escala que va con él.', 'Escalas y Modos: las del tono que elegiste, con ▶ para escucharlas.', 'Vientos: elige trompeta B♭ o sax alto E♭ y te muestra el tono, las notas de cada acorde y la escala ya transpuestos, más ideas de figuras.', 'Círculo y Consejos: apoyo para decidir hacia dónde moverte y cómo practicar.', 'Al salir de esta pantalla el pad se apaga solo.']],
     armar: ['Armar la lista', 'Prepara la lista del domingo paso a paso.', ['Elige la fecha arriba.', 'En cada parte (alabanza, adoración, ofrendas) toca «Agregar» y busca el canto. Puedes agregar varios seguidos y tocar «Listo».', 'Dentro de cada parte, ↑ y ↓ cambian el orden y ✕ quita el canto.', '«Ver la lista completa» abre la lista para ajustar tonos y presentarla.']],
@@ -4074,7 +4116,7 @@
       '<div class="lbl">Botones del canto</div>' + opts('bar', state.bar, [['auto', 'Automático'], ['full', 'Siempre a la vista'], ['min', 'Minimizados']]) +
       '<p class="mut ap-n">Automático: en el celular quedan en una franja delgada y se abren al deslizar hacia arriba.</p>' +
       '<div class="lbl">En vivo en tableta</div>' + opts('vmode', state.vmode, [['auto', 'Automático'], ['1', 'Una página'], ['2', 'Doble página']]) +
-      '<p class="mut ap-n">Automático: doble página con la tableta en horizontal y una sola en vertical. Con doble página se pasa de hoja deslizando o con las flechas.</p>' +
+      '<p class="mut ap-n">Automático: doble página con la tableta en horizontal y una sola en vertical. Con doble página se pasa de hoja tocando el lado derecho del canto, deslizando o con el botón grande de abajo.</p>' +
       '<button class="btn ghost" style="width:100%;margin-bottom:10px" data-txt>Tamaño y separación de la letra</button><button class="btn close" data-close>Listo</button>');
     b.addEventListener('click', function (e) {
       var t = e.target.closest ? e.target.closest('button') : null; if (!t) return;
@@ -4212,8 +4254,8 @@
     else if (a === 'metronomo') { go('/metronomo'); }
     else if (a === 'nuevo') go('/nuevo');
     else if (a === 'presentar') presStart();
-    else if (a === 'pres-next') presMove(1);
-    else if (a === 'pres-prev') presMove(-1);
+    else if (a === 'pres-next') liveStep(1);
+    else if (a === 'pres-prev') liveStep(-1);
     else if (a === 'nav-next') navMove(1);
     else if (a === 'nav-prev') navMove(-1);
     else if (a === 'pres-jump') sheetJump();
@@ -4920,10 +4962,10 @@
   var wasWide = isWide(), fitT = 0;
   var wasSc = scWidth();
   // doble página en vivo: deslizar a los lados, tocar las flechas o las teclas
-  document.addEventListener('click', function (e) { var t = e.target && e.target.closest ? e.target.closest('[data-pg]') : null; if (t) pgMove(parseInt(t.getAttribute('data-pg'), 10)); });
+  document.addEventListener('click', function (e) { var t = e.target && e.target.closest ? e.target.closest('[data-pg]') : null; if (t) pgMove(parseInt(t.getAttribute('data-pg'), 10)); else liveTap(e); });
   (function () {
     var sx = 0, sy = 0, on = false;
-    document.addEventListener('touchstart', function (e) { var t = e.touches && e.touches[0]; on = !!(t && document.body.classList.contains('pg2') && e.target.closest && e.target.closest('.songbody')); if (on) { sx = t.clientX; sy = t.clientY; } }, { passive: true });
+    document.addEventListener('touchstart', function (e) { var t = e.touches && e.touches[0]; on = !!(t && document.body.classList.contains('pg2') && e.target.closest && e.target.closest('.song') && !e.target.closest('.tools,.panel,.cinta,.presbar')); if (on) { sx = t.clientX; sy = t.clientY; } }, { passive: true });
     document.addEventListener('touchend', function (e) {
       if (!on) return; on = false; var t = e.changedTouches && e.changedTouches[0]; if (!t) return;
       var dx = t.clientX - sx, dy = t.clientY - sy; if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.5) pgMove(dx < 0 ? 1 : -1);

@@ -1189,3 +1189,27 @@ body.pg2 .tools:before { display: none; }
 @media (min-width: 700px) { .hdm .voxg { flex: 0 1 460px; } }
 @media print { .vg summary { display: none; } .tmini, .tgrab, .sidebtn { display: none !important; } }
 .ln .wd.brk { flex: 0 0 100%; }
+
+/* ================= v45: indicaciones compactas y cambio de hoja fácil ================= */
+/* nombre del canto del medley y su tono en un solo renglón */
+.songbody .sub-t { display: flex; align-items: center; gap: 10px; font-size: max(17px, .95em); line-height: 1.2; margin: 14px 0 2px; }
+.songbody .sub-t b { font: 700 .82em/1 Arial, 'Liberation Sans', Helvetica, sans-serif; }
+.songbody .sub-t:after { content: ""; flex: 1; border-top: .75px solid var(--line); }
+.songbody > .blk:first-child > .sub-t:first-child, body.pg2 .songbody .blk > .sub-t:first-child { margin-top: 0; }
+.songbody .kc { margin: 8px 0 2px; }
+.songbody .sub-t + .sec, .songbody .kc + .sec, .songbody .sub-t + .srow > .sec, .songbody .kc + .srow > .sec { margin-top: 8px; }
+/* acentos, cortes, cambio de tono…: chicos y seguidos, en vez de un renglón grande cada uno */
+.nts { display: flex; flex-wrap: wrap; gap: 0 1.3em; font-size: .74em; line-height: 1.45; color: var(--fg); }
+.nts.nb { border-left: 2px solid var(--fg); padding-left: 9px; margin: 4px 0 6px; }
+.itn { min-width: 0; }
+.itn i { font-style: normal; color: var(--mut); }
+.srow { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 14px; }
+.srow > .nts { flex: 1 1 15em; }
+.songbody > .blk:first-child > .srow:first-child > .sec { margin-top: 14px; }
+.songbody .gap + .blk > .srow:first-child > .sec { margin-top: 10px; }
+body.pg2 .songbody .blk > .srow:first-child > .sec { margin-top: 0; }
+.songbody .pl.ins { font-size: .78em; color: var(--mut); margin-bottom: 7px; }
+/* flechas de hoja más grandes */
+body.pg2 .hdr .pgnav button { width: 60px; height: 40px; border-radius: 20px; font-size: 26px; }
+body.pg2 .hdr .pgnav { height: 40px; }
+body.pg2 .hdr .pgnav > * { align-self: center; line-height: 1; }
