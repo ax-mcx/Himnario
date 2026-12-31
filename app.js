@@ -6,7 +6,7 @@
   /* ---------- versión para vientos: la misma app, con las notas del compendio en lugar de los acordes ---------- */
   var VI = window.APP_MODE === 'vientos', NS = window.APP_NS || '';
   // número de versión de la app; debe ser igual al de sw.js (cancionero-vNN) y sube con cada actualización
-  var APP_VER = 37;
+  var APP_VER = 39;
   // instrumento: las notas del compendio están escritas para sax alto (Mi♭); w = semitonos del sonido real a lo escrito; off = semitonos desde lo escrito para sax alto
   var VINST = { alto: { n: 'Sax alto', t: 'Mi♭', w: 9, off: 0 }, tenor: { n: 'Sax tenor', t: 'Si♭', w: 2, off: 5 }, soprano: { n: 'Sax soprano', t: 'Si♭', w: 2, off: 5 }, trompeta: { n: 'Trompeta', t: 'Si♭', w: 2, off: 5 }, flauta: { n: 'Flauta', t: 'Do', w: 0, off: 3 }, concierto: { n: 'Concierto', t: 'Do', w: 0, off: 3 } };
   var VINST_ORDER = ['alto', 'tenor', 'soprano', 'trompeta', 'flauta'];
@@ -201,7 +201,8 @@
       (s.tonos || []).forEach(function (t) { String(t).split(/\s*[,;–—]\s*|\s+-\s+/).forEach(function (p) { if (p.trim()) out.push(p.trim()); }); });
       s.tonos = out;
     });
-    state.songs = arr.slice().sort(function (a, b) { return sortKey(a.titulo).localeCompare(sortKey(b.titulo), 'es'); });
+    var col = window.Intl && Intl.Collator ? new Intl.Collator('es') : null;      // un solo comparador: es mucho más rápido en el celular que localeCompare en cada vuelta
+    state.songs = arr.map(function (s) { return [sortKey(s.titulo), s]; }).sort(function (a, b) { return col ? col.compare(a[0], b[0]) : a[0].localeCompare(b[0], 'es'); }).map(function (p) { return p[1]; });
     state.byId = {}; arr.forEach(function (s) { state.byId[s.id] = s; });
     state.total = arr.length;
   }
@@ -827,6 +828,8 @@
     else if (r.name === 'x') main = viewShared(r.id);
     else if (r.name === 'recursos') main = viewRecursos();
     else if (r.name === 'circulo') main = viewCirculo();
+    else if (r.name === 'calentar') main = viewCalentar(r.id);
+    if (r.name !== 'calentar') { if (window.AXCAL) window.AXCAL.leave(); else if (calLoad === 3) calLoad = 0; }
     var sd = $('#side'), st = sd ? sd.scrollTop : 0, pn = $('.panel'), pst = pn ? pn.scrollTop : 0;
     if (!state.total) html = '<div class="wrap">' + homeBody() + '</div>' + foot();
     else if (wide) html = '<div class="split"><aside class="side" id="side"><div class="sidein">' + homeBody() + '</div></aside><main class="main">' + (main || placeholder()) + '</main></div>';
@@ -844,6 +847,7 @@
     measureTools();
     addHelpButtons();
     if (r.name === 'practica') plUi();
+    if (r.name === 'calentar' && window.AXCAL) window.AXCAL.after();
     bind(r);
     if (r.name === 'c') { fitSong(); if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitSong); }
     if (r.name !== 'c' || !state.stage) wakeOff();
@@ -1033,7 +1037,7 @@
     if (up) h += '<button class="card pubcard" data-go="g/' + esc(up.fecha) + '"><span class="eyebrow">Lista del equipo</span><span class="pubd serif">' + esc(dateLabel(up.fecha)) + '</span><span class="mut">' + (up.items || []).length + ' cantos · toca para verla</span></button>';
     var nl = validIds().length;
     h += '<div class="armrow"><button class="armbtn" data-act="armar"><span class="ai">' + ico('list', 22) + '</span><span class="at"><b class="serif">Armar la lista</b><small>' + nl + (nl === 1 ? ' canto' : ' cantos') + ' · ' + esc(dateLabel(curDate()).replace(/^\S+ /, '').replace(' de 20', ' 20')) + '</small></span></button><button class="armbtn" data-act="practica"><span class="ai">' + ico('wave', 22) + '</span><span class="at"><b class="serif">Práctica</b><small>Pad, escalas y progresiones</small></span></button></div>';
-    var lsum = lnSum(); h += '<div class="armrow"><button class="armbtn" data-go="aprende"><span class="ai">' + ico('note', 22) + '</span><span class="at"><b class="serif">Aprender</b><small>' + lsum.done + ' de ' + lsum.total + ' lecciones · ' + esc(lnRank(lsum.done)) + '</small></span></button></div>';
+    var lsum = lnSum(); h += '<div class="armrow"><button class="armbtn" data-go="aprende"><span class="ai">' + ico('note', 22) + '</span><span class="at"><b class="serif">Aprender</b><small>' + lsum.done + ' de ' + lsum.total + ' lecciones · ' + esc(lnRank(lsum.done)) + '</small></span></button><button class="armbtn" data-go="calentar"><span class="ai">' + ico('wave', 22) + '</span><span class="at"><b class="serif">Calentar</b><small>Antes de tocar o cantar</small></span></button></div>';
     h += '<input id="q" class="search" type="search" placeholder="Buscar por nombre o por la letra" value="' + esc(state.q) + '" autocomplete="off" autocapitalize="none" spellcheck="false">';
     h += '<div class="chips" id="chips">' + chipsHtml() + '</div>';
     h += '<div class="kfbar" id="kbar">' + kBarHtml() + '</div><div class="chips kchips" id="kchips"' + (state.kOpen ? '' : ' hidden') + '>' + keyChipsHtml() + '</div>';
@@ -1045,7 +1049,7 @@
   function sheetMenu() {
     var it = function (act, t, d) { return '<button class="mitem" data-act="' + act + '"><span class="serif">' + t + '</span><small>' + d + '</small></button>'; };
     var b = sheet('<h2>Menú</h2><div class="lbl">Listas</div>' + it('armar', 'Armar lista', 'Elige la fecha y agrega los cantos por parte') + it('lista', 'Lista del domingo', 'Ver la lista, cambios de tono y presentarla') + it('listas', 'Listas anteriores', 'Las del equipo y las que guardaste') +
-      '<div class="lbl">Herramientas</div>' + it('aprende', 'Aprender', 'Lecciones de teoría y de tu instrumento, con práctica y avance') + it('practica', 'Práctica', 'Pad, escalas, modos y progresiones para improvisar') + it('metronomo', 'Metrónomo', 'Tempo, compás y TAP') + it('recursos', 'Recursos', 'Acordes, grados, escalas, modos y cántico nuevo') + it('circulo', 'Círculo de quintas', 'Tonos vecinos y relativas') + it('instrumento', 'Tu instrumento' + (G0 ? ': ' + esc(INSTR[G0].n) : ''), 'Cambia entre acordes y notas de vientos; se abre en tu tono') +
+      '<div class="lbl">Herramientas</div>' + it('aprende', 'Aprender', 'Lecciones de teoría y de tu instrumento, con práctica y avance') + it('calentar', 'Calentar', 'Ejercicios para batería, voz, piano y vientos antes de tocar') + it('practica', 'Práctica', 'Pad, escalas, modos y progresiones para improvisar') + it('metronomo', 'Metrónomo', 'Tempo, compás y TAP') + it('recursos', 'Recursos', 'Acordes, grados, escalas, modos y cántico nuevo') + it('circulo', 'Círculo de quintas', 'Tonos vecinos y relativas') + it('instrumento', 'Tu instrumento' + (G0 ? ': ' + esc(INSTR[G0].n) : ''), 'Cambia entre acordes y notas de vientos; se abre en tu tono') +
       '<button class="btn ghost close" data-close>Cerrar</button>');
     b.addEventListener('click', function (e) { var t = e.target; if (t.closest && t.closest('[data-act],[data-close]')) b.remove(); });
   }
@@ -3565,6 +3569,7 @@
     var all = liveIds(), i = all.indexOf(Number(id)); state.pres.pos = i >= 0 ? i : 0;
     if (!state.prevSize) { state.prevSize = state.size; if (state.size < 22) state.size = 22; }
     wakeOn(); goReplace('/c/' + id + (vl ? '/v' : '/l'));
+    warmAsk(warmKey(id, vl));
   }
   function presCleanup() { state.pres = null; state.stage = false; if (state.prevSize) { state.size = state.prevSize; state.prevSize = 0; } wakeOff(); }
   function presEnd() { presCleanup(); go('/lista'); }
@@ -3688,6 +3693,44 @@
     h += '<p class="cap">Predeterminado: 155 BPM (70 en los cantos de adoración). TAP: toca cuatro veces al ritmo del canto y el tempo se ajusta solo. En 6/8 el tempo cuenta de tres en tres corcheas (negra con puntillo). Si no suena en el iPhone, quita el modo silencio.</p></div>';
     return h;
   }
+  /* --- Calentar: ejercicios de batería, voz, piano y vientos. Vive en calentar.js, que se baja solo la primera vez que se abre --- */
+  window.AXB = {
+    LS: LS, esc: esc, audio: audio, stopAudio: stopAudio, toast: toast, staff: lnStaff, keep: keepScroll, go: go, retLbl: retLbl,
+    instr: function () { return G0; },
+    vinst: function () { return VINST[VINST[G0] ? G0 : state.inst] || VINST.alto; }
+  };
+  var calLoad = 0;
+  function viewCalentar(sub) {
+    if (window.AXCAL) return window.AXCAL.view(sub);
+    if (calLoad === 0) {
+      calLoad = 1;
+      var s = document.createElement('script'); s.src = (VI ? '../' : '') + 'calentar.js?v=' + APP_VER;
+      s.onload = function () { calLoad = 2; if (route().name === 'calentar') render(); };
+      s.onerror = function () { calLoad = 3; if (route().name === 'calentar') render(); };
+      document.head.appendChild(s);
+    }
+    return '<div class="bar"><div class="wrap"><button class="back" data-act="home">' + retLbl() + '</button><span></span></div></div><div class="wrap song"><div class="eyebrow">Antes de tocar</div><h1>Calen<i>tar</i></h1><p class="sub">' +
+      (calLoad === 3 ? 'No se pudo abrir esta parte. Necesita internet la primera vez; conéctate y vuelve a intentar.' : 'Abriendo los ejercicios…') + '</p></div>';
+  }
+  /* ventana «No te olvides de calentar»: sale al lanzar el modo en vivo, una sola vez por lista o sesión y por día */
+  function warmKey(id, vl) {
+    var ids = liveIds(), i = ids.indexOf(Number(id));
+    if (vl) return 'v:' + ids.length + ':' + ids.slice(0, 4).join('.');
+    return i >= 0 ? 'l:' + curDate() : 'c:hoy';   // un canto suelto (fuera de la lista) cuenta como una sola sesión al día
+  }
+  function warmAsk(key) {
+    var seen = LS.get('wuseen', {}), today = todayISO(), k, n = 0;
+    for (k in seen) if (seen[k] !== today) delete seen[k];
+    if (seen[key]) return;
+    seen[key] = today; LS.set('wuseen', seen);
+    setTimeout(function () {
+      if (!state.pres) return;
+      var b = sheet('<div class="wu-pop"><div class="wu-ico" aria-hidden="true">♪</div><h2>¡No te olvides de <i>calentar</i> antes de tocar!</h2><p class="mut">Unos minutos de ejercicios cuidan tu voz y tus manos, y se nota en cómo suena todo el equipo.</p>' +
+        '<button class="btn" data-act="calentar" data-close>Calentar ahora</button><button class="btn ghost close" data-close>Ya calenté, seguir</button></div>');
+      b.addEventListener('click', function (e) { var t = e.target; if (t.closest && t.closest('[data-act],[data-close]')) b.remove(); });
+    }, 350);
+  }
+
   function viewMetro() {
     var h = '<div class="bar"><div class="wrap"><button class="back" data-act="home">' + retLbl() + '</button><span></span></div></div>';
     h += '<div class="wrap song"><div class="eyebrow">Recursos</div><h1>Metró<i>nomo</i></h1><p class="sub">Para ensayar y para marcar el tempo antes de entrar a un canto.</p>' + metroHtml(null) + '</div>';
@@ -3849,6 +3892,7 @@
     else if (a === 'armar') go('/armar');
     else if (a === 'practica') go('/practica');
     else if (a === 'aprende') go('/aprende');
+    else if (a === 'calentar') go('/calentar');
     else if (a === 'recursos') { state.from = null; state.ret = r.name === 'c' ? location.hash : null; go('/recursos'); }
     else if (a === 'circulo') { state.from = null; state.ret = r.name === 'c' ? location.hash : null; go('/circulo'); }
     else if (a === 'panel-open') { state.panel = state.panel ? null : (state.lastTab || 'acordes'); if (state.panel) state.lastTab = state.panel; keepScroll(function () {}); }
@@ -4618,7 +4662,7 @@
   if (!state.total) { var gp = ''; try { gp = localStorage.getItem('c_gpw') || ''; } catch (e) {} if (gp && hasCrypto() && !(window.CANTOS_PRELOAD)) unlock(gp); } else tryGoto();
   loadPub();
   try { if (sessionStorage.getItem('c_justupd')) { sessionStorage.removeItem('c_justupd'); setTimeout(function () { toast('Lista: ya tienes la v' + APP_VER); }, 700); } } catch (e) {}
-  refreshCantos(false);
+  setTimeout(function () { refreshCantos(false); }, 1500);   // la revisión de cantos nuevos espera a que la pantalla ya esté lista
   try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
     var hadCtl = !!navigator.serviceWorker.controller, t0 = Date.now();

@@ -196,8 +196,8 @@ button:focus-visible, .search:focus-visible, label.btn:focus-within { outline: 2
   .main .wrap { max-width: 980px; }
   .songbody { --bfs: calc(var(--fs) + 4px); }
 }
-/* escenario en pantallas grandes: dos columnas */
-@media (min-width: 1100px) {
+/* escenario en pantallas grandes con mouse (compu, proyector): dos columnas. En iPad y celular (táctil) se queda una sola columna. */
+@media (min-width: 1100px) and (pointer: fine) {
   body.stage .main .wrap { max-width: 1400px; }
   body.stage .songbody { column-count: 2; column-gap: 64px; }
   body.stage .ln, body.stage .pl, body.stage .note-l, body.stage .kc, body.stage .sub-t { break-inside: avoid; }
@@ -902,3 +902,40 @@ body.pres .drlive { padding-top: calc(14px + env(safe-area-inset-top)); }
   .side .armrow .armbtn .at small { display: none; }
   .side .chips { margin-top: 10px; }
 }
+
+/* Calentar: ejercicios de batería, voz, piano y vientos, y la ventana que avisa antes de tocar en vivo */
+.wu .cch.on { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+.wu .pch { margin-bottom: 4px; }
+.opt.tabs.wu3 { grid-template-columns: repeat(3, 1fr); }
+.opt.tabs.wu4 { grid-template-columns: repeat(4, 1fr); margin: 6px 0 4px; }
+.opt.tabs.wu5 { grid-template-columns: repeat(5, 1fr); }
+.wu input[type=range] { width: 100%; margin: 0 0 14px; accent-color: var(--fg); min-height: 32px; }
+.wu .mrow .btn { min-width: 0; }
+.wu .lnstaff { display: block; margin: 6px 0 2px; }
+.wu-res { border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; margin: 4px 0 12px; display: flex; flex-direction: column; gap: 2px; }
+.wu-res small { font-size: 11px; letter-spacing: .18em; text-transform: uppercase; color: var(--mut); }
+.wu-res b { font-size: 30px; font-weight: 400; }
+.wu-res span { font-size: 14px; color: var(--mut); }
+.wu-live { text-align: center; margin: 6px 0 12px; }
+.wu-live b#wu-note { display: block; font-family: Georgia, Gelasio, serif; font-size: 56px; font-weight: 400; line-height: 1.1; min-height: 62px; }
+.wu-live small { font-size: 13px; color: var(--mut); }
+.wu-br { border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; margin: 4px 0 12px; text-align: center; min-height: 92px; display: flex; flex-direction: column; justify-content: center; gap: 4px; color: var(--mut); }
+.wu-br b { color: var(--fg); font-weight: 700; font-size: 17px; }
+.wu-br .wu-big { font-family: Georgia, Gelasio, serif; font-size: 44px; color: var(--fg); line-height: 1.05; }
+.wu-br small { font-size: 12px; }
+.wu-ex { border-top: .75px solid var(--line); padding: 12px 0 4px; }
+.wu-ex b { font-size: 20px; font-weight: 400; }
+.wu-ex p { margin: 4px 0 8px; font-size: 14px; }
+.wu-root { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 10px; }
+.wu-root .mstep { min-width: 48px; height: 48px; border-radius: 24px; }
+.wu-root .mstep:disabled { opacity: .3; }
+.wu-pop { text-align: center; }
+.wu-pop .wu-ico { font-size: 40px; line-height: 1; margin: 2px 0 4px; }
+.wu-pop h2 { margin: 4px 0 8px; }
+.wu-pop p { margin: 0 0 16px; font-size: 15px; }
+.wu-pop .btn { width: 100%; margin-bottom: 10px; }
+@media (max-width: 380px) { .opt.tabs.wu5 button { font-size: 11px; } }
+.wu .mbig { gap: 6px; }
+.wu .mbig .mstep { min-width: 46px; height: 46px; border-radius: 23px; font-size: 16px; padding: 0; }
+.wu .mbpm { font-size: 54px; }
+.wu .card h2 { margin: 0 0 8px; }
