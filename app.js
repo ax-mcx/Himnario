@@ -6,7 +6,7 @@
   /* ---------- versión para vientos: la misma app, con las notas del compendio en lugar de los acordes ---------- */
   var VI = window.APP_MODE === 'vientos', NS = window.APP_NS || '';
   // número de versión de la app; debe ser igual al de sw.js (cancionero-vNN) y sube con cada actualización
-  var APP_VER = 41;
+  var APP_VER = 44;
   // instrumento: las notas del compendio están escritas para sax alto (Mi♭); w = semitonos del sonido real a lo escrito; off = semitonos desde lo escrito para sax alto
   var VINST = { alto: { n: 'Sax alto', t: 'Mi♭', w: 9, off: 0 }, tenor: { n: 'Sax tenor', t: 'Si♭', w: 2, off: 5 }, soprano: { n: 'Sax soprano', t: 'Si♭', w: 2, off: 5 }, trompeta: { n: 'Trompeta', t: 'Si♭', w: 2, off: 5 }, flauta: { n: 'Flauta', t: 'Do', w: 0, off: 3 }, concierto: { n: 'Concierto', t: 'Do', w: 0, off: 3 } };
   var VINST_ORDER = ['alto', 'tenor', 'soprano', 'trompeta', 'flauta'];
@@ -61,6 +61,25 @@
     lgap: [0, 1, 2].indexOf(LS.get('lgap', 0)) >= 0 ? LS.get('lgap', 0) : 0,                // separación entre renglones
     vfix: LS.get('vfix', { all: {}, n: {} })                                              // vientos, 3.ª voz: all = canto con quinta justa en todas; n = nota por nota
   };
+  /* apariencia: se guarda aparte (sin prefijo) para que armonía y vientos se vean igual en el mismo dispositivo */
+  var AP = {
+    get: function (k, d, ok) { try { var v = localStorage.getItem('ap_' + k); return v !== null && ok.indexOf(v) >= 0 ? v : d; } catch (e) { return d; } },
+    set: function (k, v) { try { localStorage.setItem('ap_' + k, v); } catch (e) {} }
+  };
+  var TH_OK = ['dark', 'light', 'gray', 'auto'];
+  var THEMES = [['dark', 'Nocturno'], ['light', 'Claro'], ['gray', 'Gris'], ['auto', 'Automático']];
+  state.theme = AP.get('theme', TH_OK.indexOf(state.theme) >= 0 ? state.theme : 'dark', TH_OK);   // dark | light | gray | auto
+  state.acc = AP.get('acc', '', ['', 'vino', 'azul']);                                  // acento opcional del libro de marca: '' | vino | azul
+  state.ui = AP.get('ui', 'auto', ['auto', 's', 'm', 'l']);                             // tamaño de la interfaz: auto (compacta en tableta) | compacta | normal | amplia
+  state.sfont = AP.get('sfont', 'sans', ['sans', 'serif']);                             // letra del canto: Arial | Georgia
+  state.vmode = AP.get('vmode', 'auto', ['auto', '1', '2']);                            // en vivo en tableta: auto (doble página en horizontal) | una página | doble página
+  state.bar = AP.get('bar', 'auto', ['auto', 'full', 'min']);                           // botones de abajo en un canto: auto (minimizados en el celular) | siempre a la vista | minimizados
+  state.barOpen = false; state.miniH = 44;                                              // con los botones minimizados: ¿están abiertos ahora?
+  state.side = AP.get('side', 'on', ['on', 'off']);                                     // panel de la izquierda (tableta en horizontal y compu)
+  state.lz = +LS.get('lz', 1) || 1;                                                     // en vivo: cuánto más grande o más chica quiere la letra cada quien (1 = automática)
+  state.vlet = LS.get('vlet', 'guia') === 'toda' ? 'toda' : 'guia';                     // vientos: letra como guía (primero las notas) o letra completa
+  state.hdOpen = LS.get('hd', false) === true; state.hdLive = false;                     // encabezado del canto: ¿está abierto «Más»? (en vivo empieza siempre cerrado)
+  function setAp(k, v) { state[k === 'tema' ? 'theme' : k] = v; AP.set(k === 'tema' ? 'theme' : k, v); }
   function isPerfectFix(k) { var f = state.vfix, id = String(k).split(':')[0]; return f.n[k] !== undefined ? !!f.n[k] : !!f.all[id]; }
 
   /* ---------- música ---------- */
@@ -191,10 +210,39 @@
     });
     return c;
   }
+  // vientos: algunos renglones del compendio traen notas escritas como si fueran letra («E B A G# A (G#A x6)») o pegadas («G#F#EF#», «Bx10»).
+  // Aquí se reconocen y se marcan como notas: así se ven como notas y se pasan al tono de cada instrumento, igual que las demás
+  function unglue(t) { return t.replace(/([A-G]#?)(?=[A-G](?![a-zé]))/g, '$1 ').replace(/([A-G]#?)(\(?x\d)/g, '$1 $2'); }
+  function noteRuns(t, dentro) {
+    t = t.replace(/[“”"]/g, '').replace(/(^|\s)´(?=[A-G](?![a-z]))/g, '$1');
+    var tk = t.split(/(\s+)/), isN = function (w) { return /^[^\wáéíóúñÁÉÍÓÚÑ]*(?:[A-G]#?[^\wáéíóúñÁÉÍÓÚÑ]*_*)+(?:x\d+)?[^\wáéíóúñÁÉÍÓÚÑ]*$/.test(w); };
+    var isJ = function (w) { return /^[^A-Za-zÁÉÍÓÚÑáéíóúñ]*$/.test(w) && !/ª/.test(w) || /^\(?x\d+\)?$/.test(w); }, out = '', i = 0, found = false;
+    while (i < tk.length) {
+      if (!isN(tk[i])) { out += tk[i++]; continue; }
+      var j = i, last = i, cnt = 0, sh = false;
+      while (j < tk.length && (isN(tk[j]) || isJ(tk[j]))) { if (isN(tk[j])) { last = j; cnt += (tk[j].match(/[A-G]/g) || []).length; if (/#/.test(tk[j])) sh = true; } j++; }
+      var rest = tk.slice(0, i).concat(tk.slice(last + 1)).join(''), solo = !dentro && isJ(rest);
+      if (solo) return '[' + unglue(t) + ']';                                  // todo el renglón son notas
+      if (cnt >= 3 || (cnt >= 2 && sh)) { out += '[' + unglue(tk.slice(i, last + 1).join('')) + ']'; found = true; }
+      else out += tk.slice(i, last + 1).join('');
+      i = last + 1;
+    }
+    return found ? out : '';
+  }
+  function viNotes(s) {
+    var c = {}, k; for (k in s) c[k] = s[k];
+    c.cuerpo = (s.cuerpo || []).map(function (b) {
+      if (b.k !== 'line') return b;
+      var t = b.c ? b.t.split(/(\[[^\]]*\])/).map(function (g) { return g.charAt(0) === '[' ? unglue(g) : noteRuns(g, true) || g; }).join('') : noteRuns(b.t);
+      if (!t || (b.c && t === b.t)) return b;
+      var n = {}, q; for (q in b) n[q] = b[q]; n.c = true; n.t = t; return n;
+    });
+    return c;
+  }
   function setSongs(doc) {
     state.rawDoc = doc;
     var arr = (doc && doc.cantos) || [];
-    if (VI) arr = arr.map(viSong);
+    if (VI) arr = arr.map(viNotes).map(viSong);
     // "Em, Fm, Gm" o "Gm – Am" vienen en un solo texto: se separan para que cada tono cuente
     arr.forEach(function (s) {
       var out = [];
@@ -249,10 +297,14 @@
 
   /* ---------- tema, escenario ---------- */
   function applyTheme() {
-    var t = state.theme;
+    var t = state.theme, d = document.documentElement, gray = t === 'gray';
     if (t === 'auto') t = (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches) ? 'light' : 'dark';
-    document.documentElement.setAttribute('data-theme', t);
-    var m = $('meta[name="theme-color"]'); if (m) m.setAttribute('content', t === 'light' ? '#ffffff' : '#111111');
+    if (gray) t = 'light';
+    var set = function (k, v) { if (v) { if (d.getAttribute(k) !== v) d.setAttribute(k, v); } else if (d.hasAttribute(k)) d.removeAttribute(k); };
+    set('data-theme', t); set('data-paper', gray ? 'gray' : ''); set('data-acc', state.acc);
+    set('data-ui', state.ui === 'auto' ? (window.innerWidth >= 700 ? 's' : 'm') : state.ui);
+    set('data-sfont', state.sfont);
+    var m = $('meta[name="theme-color"]'); if (m) m.setAttribute('content', gray ? '#f2f2f2' : t === 'light' ? '#ffffff' : '#111111');
   }
   function wakeOn() {
     try { if (navigator.wakeLock && navigator.wakeLock.request) navigator.wakeLock.request('screen').then(function (l) { state.wake = l; }, function () {}); } catch (e) {}
@@ -810,6 +862,8 @@
     if (r.name !== 'partitura') scStop();
     if (state.panel && state.cinta) state.cinta = null;   // el panel grande y la cinta no van juntos
     if (state.pres && r.name !== 'c') presCleanup();   // al salir del canto termina la presentación
+    var pk = state.panel || state.cinta || ''; if (pk && pk !== state.barPk) state.barOpen = false; state.barPk = pk;   // al abrir un panel los botones se vuelven a guardar
+    if (state.barSong !== r.id) { state.barSong = r.id; state.barOpen = false; }
     if (r.name !== 'c' || String(r.id) !== state.tmpId) { state.tmp = {}; state.tmpId = null; }   // el tono movido en el cancionero normal se regresa al salir del canto
     document.documentElement.style.setProperty('--fs', state.size + 'px');
     document.documentElement.style.setProperty('--lsp', [0, 0.04, 0.08, 0.14][state.lsp] + 'em');
@@ -835,41 +889,176 @@
     else if (wide) html = '<div class="split"><aside class="side" id="side"><div class="sidein">' + homeBody() + '</div></aside><main class="main">' + (main || placeholder()) + '</main></div>';
     else html = main ? main : '<div class="wrap">' + homeBody() + '</div>' + foot();
     app.innerHTML = html;
+    document.body.classList.toggle('noside', wide && !!main && state.side === 'off');
+    if (wide && main) { var bw = $('.main .bar .wrap'); if (bw) bw.insertAdjacentHTML('afterbegin', '<button class="iconbtn sidebtn" data-act="lado" aria-label="' + (state.side === 'off' ? 'Mostrar' : 'Ocultar') + ' el panel de la izquierda" title="' + (state.side === 'off' ? 'Mostrar' : 'Ocultar') + ' el panel de la izquierda">' + ICO_LADO + '</button>'); }
     var sd2 = $('#side'); if (sd2) sd2.scrollTop = st;
     var pn2 = $('.panel'); if (pn2) pn2.scrollTop = pst;
     document.body.classList.toggle('stage', !!(state.stage && r.name === 'c'));
     document.body.classList.toggle('wide', wide);
     document.body.classList.toggle('pres', !!(state.pres && r.name === 'c'));
+    document.body.classList.toggle('pg2', pgOn());
     document.body.classList.toggle('hasnav', !!$('.tools.nav'));
     document.body.classList.toggle('panelbig', !!state.panelBig);
     document.body.classList.toggle('haspanel', !!(state.panel && r.name === 'c'));
     document.body.classList.toggle('hascinta', !!(state.cinta && !state.panel && r.name === 'c'));
-    measureTools();
+    barUi();
     addHelpButtons();
     if (r.name === 'practica') plUi();
     if (r.name === 'calentar' && window.AXCAL) window.AXCAL.after();
     bind(r);
-    if (r.name === 'c') { fitSong(); if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitSong); }
+    if (r.name === 'c') { fitSong(); if (document.fonts && document.fonts.status === 'loading') document.fonts.ready.then(fitSong); }   // solo se repite si todavía había letras cargándose
     if (r.name !== 'c' || !state.stage) wakeOff();
   }
   // la altura real de la barra de abajo: la cinta y el panel se pegan justo arriba de ella, sin taparla
-  function measureTools() { var tl = $('.tools'); document.documentElement.style.setProperty('--tb', tl ? tl.offsetHeight + 'px' : '0px'); }
+  function measureTools() {
+    var tl = $('.tools'), h = tl ? tl.offsetHeight : 0, c = document.body.classList; if (h && c.contains('barmin') && !c.contains('baropen')) state.miniH = h;
+    document.documentElement.style.setProperty('--tb', h + 'px');
+  }
+  /* botones de abajo: en el celular quedan en una franja delgada para que se vea más canto; se abren deslizando hacia arriba (o con un toque) y se guardan solos al seguir leyendo.
+     En tableta y compu están a la vista y también se pueden guardar: ahí la elección se recuerda */
+  function barSmall() { return window.innerWidth < 700 || window.innerHeight < 520; }
+  function barMin() { return state.bar === 'min' || (state.bar === 'auto' && barSmall()); }
+  function barUi() {
+    var c = document.body.classList, m = !!$('.tools .tmini') && barMin();
+    c.toggle('barmin', m); c.toggle('baropen', m && state.barOpen); measureTools();
+  }
+  function barSet(open) {
+    if (!$('.tools .tmini')) return;
+    var was = barMin() && !state.barOpen;
+    if (open) { if (state.bar === 'min' && !barSmall()) setAp('bar', 'auto'); else state.barOpen = true; }
+    else { state.barOpen = false; if (!barMin()) setAp('bar', barSmall() ? 'auto' : 'min'); }
+    state.barY = window.scrollY; barUi();
+    if (was !== (barMin() && !state.barOpen)) { var w = $('.tools .wrap'); if (w && !was) w = $('.tools .tmini'); if (w) { w.classList.add('bup'); setTimeout(function () { w.classList.remove('bup'); }, 260); } }
+    if (document.body.classList.contains('pg2') && !state.barOpen) fitSong();   // doble página: el canto usa el alto que se liberó
+  }
   // que cada renglón quepa completo: así los acordes nunca se separan de su sílaba al cambiar el ancho o el zoom
+  // un grupo de notas o un acorde al final del renglón no se puede salir de la pantalla: se recorre a la izquierda si hay lugar; si no, su palabra empieza renglón
+  function tuckChords(b) {
+    var ls = b.querySelectorAll('.ln:not(.chords)'), todo = [], i, j;
+    for (i = 0; i < ls.length; i++) {
+      if (ls[i].scrollWidth <= ls[i].clientWidth + 1) continue;
+      var box = ls[i].getBoundingClientRect(), cs = ls[i].querySelectorAll('.c'), pr = null;
+      for (j = 0; j < cs.length; j++) {
+        if (!cs[j].textContent.trim()) continue;
+        var r = cs[j].getBoundingClientRect(), over = r.right - box.right;
+        if (over > 0) todo.push({ c: cs[j], d: over + 1, room: r.left - (pr && Math.abs(pr.top - r.top) < 6 ? pr.right + 5 : box.left) });
+        pr = r;
+      }
+    }
+    todo.forEach(function (x) { if (x.d <= x.room) { x.c.style.left = -x.d + 'px'; x.c.classList.add('tk'); } else { var w = x.c.closest('.wd'); if (w) w.classList.add('brk'); } });
+  }
   function fitSong() {
     var b = $('.songbody'); if (!b) return;
+    [].forEach.call(b.querySelectorAll('.tk'), function (c) { c.style.left = ''; c.classList.remove('tk'); });
+    [].forEach.call(b.querySelectorAll('.brk'), function (w) { w.classList.remove('brk'); });
+    var pd = b.querySelector('.pgpad'); if (pd) b.removeChild(pd);
     b.style.removeProperty('--k'); b.classList.remove('fit'); b.classList.add('measure');
+    b.style.height = ''; b.style.columnFill = ''; b.style.columnCount = '';
+    var pg = document.body.classList.contains('pg2'), z = state.stage ? state.lz : 1, vn = b.classList.contains('vn');
+    if (pg) b.style.columnCount = '1';   // se mide en una sola columna (mucho más rápido); las dos páginas se acomodan al final
     spaceChords(b);
-    var mx = 0, avail = 0, ls = b.querySelectorAll('.ln,.pl');
-    if (state.fit) {
-      var cols = parseInt(window.getComputedStyle(b).columnCount, 10) > 1 ? 2 : 1;
-      avail = cols === 2 ? (b.clientWidth - 64) / 2 : b.clientWidth;
+    var mx = 0, avail = 0, ls = b.querySelectorAll('.ln,.pl'), cs = window.getComputedStyle(b), k = 1;
+    if (state.fit || pg) {
+      avail = pg ? (b.clientWidth - 56) / 2 : b.clientWidth;
       for (var i = 0; i < ls.length; i++) mx = Math.max(mx, ls[i].offsetWidth);
     }
     b.classList.remove('measure');
+    if (pg) { pagesLayout(b, mx, avail, z); return; }
     if (state.fit && avail > 0 && mx > avail) {
-      var k = avail / mx;
-      if (k >= 0.72) { b.style.setProperty('--k', (Math.floor(k * 1000) / 1000 - 0.004).toFixed(3)); b.classList.add('fit'); }
+      var kk = avail / mx;
+      if (vn) k = Math.max(0.88, kk - 0.004);          // vientos: la nota no se achica por un renglón largo; ese renglón pasa a dos
+      else if (kk >= 0.72) k = Math.floor(kk * 1000) / 1000 - 0.004;
     }
+    k *= z;                                            // en vivo cada quien la hace más grande o más chica (A− A+)
+    if (Math.abs(k - 1) > 0.001) { b.style.setProperty('--k', k.toFixed(3)); b.classList.add('fit'); }
+    tuckChords(b);
+    var nav = $('#pgnav'); if (nav) nav.hidden = true; state.pgS = null;
+  }
+  /* en vivo en tableta: con la tableta en horizontal el canto se abre como un libro (dos páginas) y con la tableta en vertical es una sola página */
+  function pgOn() {
+    if (!state.stage || route().name !== 'c' || !document.querySelector('.songbody')) return false;
+    var w = window.innerWidth, h = window.innerHeight;
+    if (state.vmode === '2') return w >= 700;
+    if (state.vmode === '1') return false;
+    return w >= 900 && h >= 600 && w > h * 1.15;
+  }
+  // en vivo a doble página: 1) si cabe en una sola columna no se parte; 2) si no, dos páginas; 3) si no, varias hojas.
+  // Cada parte (estrofa, coro…) queda completa de un lado. El tamaño se calcula con la medida de cada parte y solo se comprueba al final: acomodar en columnas es lo que más tarda
+  function pagesLayout(b, mx, avail, z) {
+    var nav = $('#pgnav');
+    window.scrollTo(0, 0);
+    var gap = 56, W = b.clientWidth, top = b.getBoundingClientRect().top, lim = window.innerHeight, dc = document.body.classList;
+    ['.tools', '.cinta', '.panel'].forEach(function (q) {
+      var el = $(q); if (!el) return; var r = el.getBoundingClientRect(), t = r.top;
+      if (q === '.tools' && dc.contains('baropen')) t = window.innerHeight - state.miniH;   // botones abiertos solo un momento: el canto no se vuelve a acomodar
+      if (r.width > window.innerWidth * 0.9 && t < lim) lim = t;
+    });
+    var H = Math.max(180, Math.floor(lim - top - 12)), ch = [].slice.call(b.children), bs = [], tot = 0, fix = 0, i;
+    var tp = ch.map(function (el) { return el.getBoundingClientRect().top; }), end = b.getBoundingClientRect().bottom;
+    ch.forEach(function (el, j) {
+      var h = (j + 1 < ch.length ? tp[j + 1] : end) - tp[j], g = el.className === 'gap', m = g ? h : Math.min(h, el.querySelectorAll('.ln,.pl,.sec,.vg,.note-l,.kc,.sub-t').length * 7);
+      bs.push({ h: h, m: m, g: g }); tot += h; fix += m;
+    });
+    var S = Math.max(1, tot - fix);
+    // cuántas columnas ocupa con la letra a tamaño f, sin partir ninguna parte (solo se parte la que no cabe ni en una columna completa)
+    var cols = function (f) {
+      var c = 1, y = 0;
+      bs.forEach(function (x) {
+        var q = x.m + (x.h - x.m) * f;
+        if (x.g) { if (y > 0) y += q; } else if (y + q <= H - 4) y += q; else if (q <= H - 4) { c++; y = q; }
+        else { var r = q - (H - 4 - y), u = H - 34; c += Math.ceil(r / u); y = r % u; }
+      });
+      return c;
+    };
+    var setK = function (f) { b.style.setProperty('--k', f.toFixed(3)); b.classList.add('fit'); };
+    var real = function () { return Math.max(1, Math.round((b.scrollWidth + gap) / ((b.clientWidth + gap) / 2))); };
+    var floor2 = function (v) { return Math.floor(v * 100) / 100; };
+    var kw1 = mx > 0 ? W / mx - 0.004 : 1.4, kw = mx > 0 && avail > 0 ? avail / mx - 0.004 : 1, f, one = false, n;
+    b.scrollLeft = 0;
+    // 1) una sola columna
+    f = floor2(Math.min(1.4, kw1, (H - 4 - fix) / S));
+    for (i = 0; i < 3 && f >= 0.95 && !one; i++) { b.style.columnCount = '1'; b.style.height = 'auto'; setK(f); if (b.offsetHeight <= H + 2) one = true; else f = floor2(f * 0.95); }
+    var pedido = 0;
+    if (one && z !== 1) { f *= z; setK(f); if (b.offsetHeight > H + 2) { one = false; pedido = f; } }   // la persona la quiso más grande y ya no cabe: pasa a dos páginas
+    if (one) { tuckChords(b); state.pgS = null; if (nav) nav.hidden = true; return; }
+    b.style.columnCount = ''; b.style.height = H + 'px';
+    if (pedido) setK(pedido);
+    else {
+      // 2) dos páginas, con la letra más grande que quepa
+      var top2 = Math.min(1.3, Math.max(kw, 0.72)), ok = false, t = 0, fw = 9;
+      bs.forEach(function (x) { if (!x.g && x.h > x.m) fw = Math.min(fw, (H - 6 - x.m) / (x.h - x.m)); });
+      fw = fw >= 0.8 ? floor2(fw) : 9;                                    // letra con la que hasta la parte más larga queda completa de un lado (si habría que achicarla demasiado, esa sí se parte)
+      top2 = Math.min(top2, fw);
+      for (f = top2; f >= 0.8 && !ok && t < 4; f -= 0.02) if (cols(f) <= 2) { t++; setK(f); if (real() <= 2) { ok = true; break; } f -= 0.02; }
+      // 3) varias hojas a tamaño normal; si achicando apenas la letra se ahorra una hoja, se ahorra
+      if (!ok) {
+        var f0 = Math.min(1, Math.max(kw, 0.72), fw), n0 = Math.ceil(cols(f0) / 2); f = f0;
+        for (var g = f0 - 0.02; g >= 0.82; g -= 0.02) if (Math.ceil(cols(g) / 2) < n0) { f = g; break; }
+        setK(f); if (f !== f0 && Math.ceil(real() / 2) >= n0) { f = f0; setK(f); }
+      }
+      if (z !== 1) { f *= z; setK(f); }
+    }
+    W = b.clientWidth;                 // se vuelve a medir: al fijar el alto puede desaparecer la barra de desplazamiento y cambiar el ancho
+    tuckChords(b);
+    var nc = real(); n = Math.max(1, Math.ceil(nc / 2));
+    if (n > 1 && nc % 2) { var pad = document.createElement('div'); pad.className = 'pgpad'; b.appendChild(pad); }   // columnas impares: una columna en blanco al final, para que la última hoja no repita la anterior
+    var old = state.pgS, id = String(route().id), at = old && old.id === id ? Math.min(old.i, n - 1) : 0;
+    state.pgS = { id: id, i: at, n: n, w: W + gap };
+    b.scrollLeft = at * (W + gap);
+    pgNav();
+  }
+  function pgNav() {
+    var nav = $('#pgnav'), p = state.pgS; if (!nav) return;
+    if (!p || p.n < 2) { nav.hidden = true; return; }
+    nav.hidden = false;
+    nav.innerHTML = '<button data-pg="-1" aria-label="Hoja anterior"' + (p.i <= 0 ? ' disabled' : '') + '>‹</button><span>Hoja ' + (p.i + 1) + ' de ' + p.n + '</span><button data-pg="1" aria-label="Hoja siguiente"' + (p.i >= p.n - 1 ? ' disabled' : '') + '>›</button>';
+  }
+  function pgMove(d) {
+    var p = state.pgS, b = $('.songbody'); if (!p || !b) return false;
+    var t = Math.max(0, Math.min(p.n - 1, p.i + d)); if (t === p.i) return false;
+    p.i = t; p.w = b.clientWidth + 56;
+    try { b.scrollTo({ left: t * p.w, behavior: 'smooth' }); } catch (e) { b.scrollLeft = t * p.w; }
+    pgNav(); return true;
   }
   // los acordes cuelgan sin empujar la letra; solo si dos acordes se pisarían, se abre el espacio justo (medido en em, así sigue igual con cualquier zoom)
   function spaceChords(b) {
@@ -880,7 +1069,7 @@
       var sgs = ln.querySelectorAll('.sg'), items = [];
       for (j = 0; j < sgs.length; j++) { var c = sgs[j].querySelector('.c'); if (c && c.textContent.trim()) items.push({ sg: sgs[j], r: c.getBoundingClientRect() }); }
       if (!items.length) continue;
-      var fs = parseFloat(window.getComputedStyle(ln).fontSize) || 16, end = sgs[sgs.length - 1].getBoundingClientRect().right, pads = [];
+      var fs = parseFloat(window.getComputedStyle(items[0].sg.querySelector('.w')).fontSize) || 16, end = sgs[sgs.length - 1].getBoundingClientRect().right, pads = [];
       for (j = 0; j < items.length; j++) {
         var nextLeft = j + 1 < items.length ? items[j + 1].r.left : end, need = items[j].r.right + GAP * fs - nextLeft;
         pads.push(need > 0.5 ? need / fs : 0);
@@ -1049,7 +1238,7 @@
   function sheetMenu() {
     var it = function (act, t, d) { return '<button class="mitem" data-act="' + act + '"><span class="serif">' + t + '</span><small>' + d + '</small></button>'; };
     var b = sheet('<h2>Menú</h2><div class="lbl">Listas</div>' + it('armar', 'Armar lista', 'Elige la fecha y agrega los cantos por parte') + it('lista', 'Lista del domingo', 'Ver la lista, cambios de tono y presentarla') + it('listas', 'Listas anteriores', 'Las del equipo y las que guardaste') +
-      '<div class="lbl">Herramientas</div>' + it('aprende', 'Aprender', 'Lecciones de teoría y de tu instrumento, con práctica y avance') + it('calentar', 'Calentar', 'Ejercicios para batería, voz, piano y vientos antes de tocar') + it('practica', 'Práctica', 'Pad, escalas, modos y progresiones para improvisar') + it('metronomo', 'Metrónomo', 'Tempo, compás y TAP') + it('recursos', 'Recursos', 'Acordes, grados, escalas, modos y cántico nuevo') + it('circulo', 'Círculo de quintas', 'Tonos vecinos y relativas') + it('instrumento', 'Tu instrumento' + (G0 ? ': ' + esc(INSTR[G0].n) : ''), 'Cambia entre acordes y notas de vientos; se abre en tu tono') +
+      '<div class="lbl">Herramientas</div>' + it('aprende', 'Aprender', 'Lecciones de teoría y de tu instrumento, con práctica y avance') + it('calentar', 'Calentar', 'Ejercicios para batería, voz, piano y vientos antes de tocar') + it('practica', 'Práctica', 'Pad, escalas, modos y progresiones para improvisar') + it('metronomo', 'Metrónomo', 'Tempo, compás y TAP') + it('recursos', 'Recursos', 'Acordes, grados, escalas, modos y cántico nuevo') + it('circulo', 'Círculo de quintas', 'Tonos vecinos y relativas') + it('instrumento', 'Tu instrumento' + (G0 ? ': ' + esc(INSTR[G0].n) : ''), 'Cambia entre acordes y notas de vientos; se abre en tu tono') + it('apariencia', 'Apariencia', 'Modo, acento, tamaño de la interfaz y doble página en vivo') +
       '<button class="btn ghost close" data-close>Cerrar</button>');
     b.addEventListener('click', function (e) { var t = e.target; if (t.closest && t.closest('[data-act],[data-close]')) b.remove(); });
   }
@@ -2477,72 +2666,119 @@
     var inList = state.list.indexOf(s.id) >= 0;
     var org = state.origin || '', bk = /^#\/c\//.test(org) ? '' : org, bkLbl = bk === '#/lista' || (!bk && rr.lst) ? 'Lista del domingo' : /^#\/(g|h|x)\//.test(bk) || (!bk && rr.vl) ? 'Lista' : 'Himnario';
     var h = '<div class="bar"><div class="wrap"><button class="back" data-act="volver">← ' + bkLbl + '</button><span class="barr"><button class="bartxt" data-act="ajustes-canto" title="Texto, modo y escenario">Aa</button><button class="iconbtn" data-act="star" aria-label="Lista del domingo" title="Agregar a la lista del domingo (S)">' + (inList ? '★︎' : '☆︎') + '</button></div></div>';
-    h += '<div class="wrap song"><h1>' + esc(s.titulo) + '</h1>';
-    var vz = state.voz[s.id] || {};
-    h += '<div class="tags"><span class="tag"><b>Tono ' + esc(kn) + '</b></span>';
-    if (!LY) h += '<button class="tag vzt" data-act="vista" title="Abrir este mismo canto en la otra versión">' + (VI ? 'Ver acordes' : 'Ver melodía') + ' ⇄</button>';
-    if (!VI && G0) h += '<button class="tag vzt instt" data-act="instrumento" title="Cambiar de instrumento">' + esc(INSTR_SHORT[G0] || INSTR[G0].n) + ' ⇄</button>';
-    if (VI) h += '<button class="tag vzt instt" data-act="inst" title="Cambiar de instrumento">' + esc(VINST[state.inst].n) + (s.wr && s.wr.length ? ' · lees en ' + esc(acc(viKey(s.wr[0], shift))) : '') + ' ⇄</button>';
-    if (s.partitura && !LY) h += '<button class="tag vzt" data-go="partitura/' + s.id + '" title="Ver y escuchar la partitura">♪︎ Partitura</button>';
+    // arriba solo lo indispensable (título, tono, instrumento y «Más»): las notas empiezan enseguida; todo lo demás vive en «Más»
+    var vz = state.voz[s.id] || {}, more = !!(state.stage ? state.hdLive : state.hdOpen);
+    var ks = (s.tonos || []).slice(1).map(function (t) { var k2 = parseKey(t), c2 = mk((k2.idx + shift + 120) % 12, k2.minor, shift, 'abc'); return keyName(c2.tonic, k2.minor, c2); });
     // un canto que ya trae sus voces escritas (rojo / azul, como el medley) no usa el selector: se ve tal cual
     var voxOn = VI && !s.cuerpo.some(function (b) { return b.k === 'line' && b.c && /\{[23]\}/.test(b.t); });
-    if (voxOn) h += '<span class="voxg" title="Elige qué voz tocas: las notas se cambian solas, en el tono del canto">' + [1, 2, 3].map(function (v) { return '<button class="tag vzt' + (state.vox === v ? ' on' : '') + '" data-vox="' + v + '">' + v + '.ª voz</button>'; }).join('') + (state.vox === 3 ? '<button class="tag vzt' + (state.vfix.all[s.id] ? ' on' : '') + '" data-vfall="' + s.id + '" title="Quinta disminuida o justa en las notas marcadas de este canto">Quinta ' + (state.vfix.all[s.id] ? 'justa' : 'según escala') + '</button>' : '') + '</span>';
+    // vientos: lo importante son las notas. gu = true: la pura letra se junta en una guía; null: el canto no trae notas (o no es la versión de vientos) y se ve completo
+    var gu = VI && s.cuerpo.some(function (b) { return b.k === 'line' && b.c; }) && s.cuerpo.some(function (b) { return b.k === 'line' && !b.c; }) ? state.vlet === 'guia' : null;
+    h += '<div class="wrap song"><div class="hdr"><h1>' + esc(s.titulo) + '</h1><div class="hd"><span class="hdt">Tono <b>' + esc(kn) + '</b>' + (ks.length ? ' <span class="mut">→ ' + esc(ks.join(' → ')) + '</span>' : '') + '</span>';
+    if (!VI && G0) h += '<button class="tag vzt instt" data-act="instrumento" title="Cambiar de instrumento">' + esc(INSTR_SHORT[G0] || INSTR[G0].n) + ' ⇄</button>';
+    if (VI) h += '<button class="tag vzt instt" data-act="inst" title="Cambiar de instrumento' + (s.wr && s.wr.length ? ' (lees en ' + esc(acc(viKey(s.wr[0], shift))) + ')' : '') + '">' + esc(VINST[state.inst].n) + (s.wr && s.wr.length ? ' · ' + esc(acc(viKey(s.wr[0], shift))) : '') + (voxOn && state.vox > 1 ? ' · ' + state.vox + '.ª voz' : '') + ' ⇄</button>';
+    if (LY) h += '<button class="tag vzt" data-act="dar-tono" title="Escucha la nota del tono para entonarte">♪︎ Dar tono</button>';
+    if (!state.pres && !LY) h += qkHtml('in');   // en tableta y compu las cuatro herramientas caben en la misma línea; en el celular van en «Más»
+    h += '<button class="tag vzt hdb' + (more ? ' on' : '') + '" data-act="hd-mas" aria-expanded="' + more + '" title="Herramientas, voces, autor y ayuda de este canto">' + (more ? 'Menos ▴' : 'Más ▾') + '</button></div>';
+    if (state.stage) h += '<div class="pgnav" id="pgnav" hidden></div>';
+    h += '</div>';
+    if (more) {
+    h += '<div class="hdm">' + (!state.pres && !LY ? qkHtml(false) : '') + '<div class="tags">';
+    if (!LY) h += '<button class="tag vzt" data-act="vista" title="Abrir este mismo canto en la otra versión">' + (VI ? 'Ver acordes' : 'Ver melodía') + ' ⇄</button>';
+    if (s.partitura && !LY) h += '<button class="tag vzt" data-go="partitura/' + s.id + '" title="Ver y escuchar la partitura">♪︎ Partitura</button>';
+    if (gu !== null) h += '<button class="tag vzt" data-act="vlet" title="Elegir cuánto se ve de la letra">' + (gu ? 'Ver toda la letra' : 'Primero las notas') + '</button>';
+    if (voxOn) h += '<span class="voxg" title="Elige qué voz tocas: las notas se cambian solas, en el tono del canto">' + [1, 2, 3].map(function (v) { return '<button class="tag vzt' + (state.vox === v ? ' on' : '') + '" data-vox="' + v + '">' + v + '.ª voz</button>'; }).join('') + (state.vox === 3 ? '<button class="tag vzt' + (state.vfix.all[s.id] ? ' on' : '') + '" data-vfall="' + s.id + '" title="Quinta disminuida o justa en las notas marcadas de este canto">Quinta: ' + (state.vfix.all[s.id] ? 'justa' : 'escala') + '</button>' : '') + '</span>';
     if (vz.h != null) h += '<button class="tag vzt' + (vz.h === shift ? ' on' : '') + '" data-vz="apply:h" title="Aplicar el tono de hombre">♂︎ ' + esc(vozKey(s, vz.h)) + '</button>';
     if (vz.m != null) h += '<button class="tag vzt' + (vz.m === shift ? ' on' : '') + '" data-vz="apply:m" title="Aplicar el tono de mujer">♀︎ ' + esc(vozKey(s, vz.m)) + '</button>';
     h += '<button class="tag vzt" data-act="voz" title="Tono de hombre y de mujer">' + (LY ? 'Mi tono ♂︎♀︎' : 'Voz') + '</button>';
-    if (LY) h += '<button class="tag vzt" data-act="dar-tono" title="Escucha la nota del tono para entonarte">♪︎ Dar tono · ' + esc(kn) + '</button><button class="tag vzt" data-act="dar-acorde" title="Escucha el acorde del tono">Acorde</button>';
+    if (LY) h += '<button class="tag vzt" data-act="dar-acorde" title="Escucha el acorde del tono">Acorde</button>';
     if (hym && inList) h += '<button class="tag vzt" data-go="c/' + s.id + '/l" title="Abrir este canto con el tono de la lista del domingo">En la lista · ' + esc(keyTxt(kStart(s, state.semis[s.id] || 0))) + '</button>';
-    if (shift) h += '<span class="tag hide mut">original ' + esc(acc(s.tonos[0])) + '</span>';
-    else if (s.tonos && s.tonos.length > 1) h += '<span class="tag hide mut">luego ' + esc(s.tonos.slice(1).map(acc).join(', ')) + '</span>';
-    if (s.autor) h += '<span class="tag hide mut">' + esc(s.autor) + '</span>';
     h += '</div>';
-    if (!state.pres && !LY) h += qkHtml(false);
-    if (s.encabezado && s.encabezado.length) h += '<div class="notes">' + s.encabezado.filter(function (l) { return !LY || /^Disco/.test(l); }).map(function (l) { return '<div>' + esc(tx(l, ctx)) + '</div>'; }).join('') + '</div>';
+    var inf = []; if (shift) inf.push('Tono original: ' + acc(s.tonos[0])); if (s.autor) inf.push(s.autor);
+    if (inf.length) h += '<p class="hdi mut">' + esc(inf.join(' · ')) + '</p>';
 
-    var cur = ctx;
-    h += LY ? '' : VI ? '<p class="ckhint mut">Notas para ' + esc(VINST[state.inst].n.toLowerCase()) + ' (' + esc(VINST[state.inst].t) + '). Con − y + subes o bajas el tono. Cada línea de notas va sobre la letra, en el lugar donde entra.' + (voxOn && state.vox > 1 ? ' <b>' + state.vox + '.ª voz:</b> cada nota es la ' + (state.vox === 2 ? 'tercera' : 'quinta') + ' de arriba dentro del tono del canto (revísala de oído).' + (state.vox === 3 ? ' Las notas con punteado tienen quinta disminuida: tócalas para cambiarlas a quinta justa (o usa «Quinta» para todas).' : '') : '') + '</p>' : '<p class="ckhint mut">Toca un acorde para ver cómo tocarlo en tu instrumento.</p>';
-    h += '<div class="songbody">';
+    h += LY ? '' : VI ? (voxOn && state.vox > 1 ? '<p class="ckhint mut"><b>' + state.vox + '.ª voz:</b> ' + (state.vox === 2 ? 'tercera' : 'quinta') + ' arriba, dentro del tono. Revísala de oído.' + (state.vox === 3 ? ' Las notas con puntitos son quinta disminuida: tócalas para hacerlas justas.' : '') + '</p>' : '') : '<p class="ckhint mut">Toca un acorde para ver cómo tocarlo en tu instrumento.</p>';
+    h += '</div>';
+    }
+    // lo que trae el canto antes de la letra (intro, vientos…): es música, así que siempre se ve, en renglones chicos; si es largo se abre con un toque
+    var enc = (s.encabezado || []).filter(function (l) { return !LY || /^Disco/.test(l); }), encMax = 3, encAll = more || enc.length <= encMax + 1;
+    if (enc.length) h += '<div class="notes">' + (encAll ? enc : enc.slice(0, encMax)).map(function (l) { return '<div>' + esc(tx(l, ctx)) + '</div>'; }).join('') + (encAll ? '' : '<button class="hdv" data-act="hd-mas">Ver ' + (enc.length - encMax) + ' renglones más</button>') + '</div>';
+    h += '<div class="songbody' + (gu ? ' vn' : '') + '">';
+    var cur = ctx, bl = '', blOn = false, run = [];
+    // cada parte (estrofa, coro…) va en su propio bloque: en doble página pasa completa de un lado, sin cortarse
+    var blk = function () { flush(); if (bl) h += '<div class="blk">' + bl + '</div>'; bl = ''; blOn = false; };
+    // vientos, primero las notas: los renglones de pura letra se juntan en una sola línea de guía (cómo empieza y cómo termina la parte); se abre con un toque
+    var flush = function () { if (run.length) { bl += guideHtml(run); blOn = true; run = []; } };
     var vk = { tonic: ctx.tonic, minor: ctx.minor, flats: ctx.flats }, bi = 0, hideSec = false;   // vientos: tono (escrito) de la parte que se está leyendo, para armar la 2.ª y 3.ª voz
     s.cuerpo.forEach(function (b) {
       bi++; vk.id = s.id + ':' + bi;
       if ((b.k === 'label' || b.k === 'sub') && b.wk) { var wp = parseKey(b.wk), wt = (wp.idx + shift + 120) % 12; vk = { tonic: wt, minor: wp.minor, flats: useFlats(wt, wp.minor) }; vk.id = s.id + ':' + bi; }
+      if (gu && isLyric(b)) { run.push(b.t); return; }
+      if (gu && b.k === 'blank' && run.length) { var nx = s.cuerpo.slice(bi).filter(function (x) { return x.k !== 'blank'; })[0]; if (nx && isLyric(nx)) return; }   // sigue la pura letra: es la misma guía
+      flush();
       if (b.k === 'label') {
+        if (blOn) blk();
         // voz: una parte que solo trae acordes (intro, instrumental) no se muestra, ni el espacio que le sigue
         hideSec = LY && !s.cuerpo.slice(bi).some(function (x, j, a) { return x.k === 'line' && x.t.replace(/\[[^\]]*\]/g, '').trim() && a.slice(0, j).every(function (y) { return y.k !== 'label'; }); });
-        if (!hideSec) h += '<div class="sec">' + esc(b.v) + '</div>';
+        if (!hideSec) bl += '<div class="sec">' + esc(b.v) + '</div>';
       }
-      else if (b.k === 'blank') { if (!hideSec) h += '<div class="gap"></div>'; }
-      else if (b.k === 'sub') h += '<div class="sub-t">' + esc(b.v) + '</div>';
-      else if (b.k === 'note') { if (!LY) h += '<div class="note-l' + (b.br ? ' br' : '') + '">' + esc(tx(b.v, cur)) + '</div>'; }   // br = puente de armonía: se marca para que se vea dónde va (con voz no se muestra)
+      else if (b.k === 'blank') { if (blOn) { blk(); if (!hideSec) h += '<div class="gap"></div>'; } }
+      else if (b.k === 'sub') { if (blOn) blk(); bl += '<div class="sub-t">' + esc(b.v) + '</div>'; }
+      else if (b.k === 'note') { blOn = true; if (!LY) bl += '<div class="note-l' + (b.br ? ' br' : '') + '">' + esc(tx(b.v, cur)) + '</div>'; }   // br = puente de armonía: se marca para que se vea dónde va (con voz no se muestra)
       else if (b.k === 'key') {
         var kk = parseKey(b.v);
         cur = mk((kk.idx + shift + 120) % 12, kk.minor, shift, state.notation);
-        h += '<div class="kc">Tono <span class="kn">' + esc(keyName(cur.tonic, kk.minor, cur)) + '</span></div>';
-        if (!LY) (b.notes || []).forEach(function (n) { h += '<div class="note-l">' + esc(tx(n, cur)) + '</div>'; });
+        if (blOn) blk();
+        bl += '<div class="kc">Tono <span class="kn">' + esc(keyName(cur.tonic, kk.minor, cur)) + '</span></div>';
+        if (!LY) (b.notes || []).forEach(function (n) { bl += '<div class="note-l">' + esc(tx(n, cur)) + '</div>'; });
       } else if (b.k === 'line') {
-        if (LY) { var ly = b.t.replace(/\[[^\]]*\]/g, '').replace(/\s+/g, ' ').trim(); if (ly) h += '<div class="pl">' + esc(ly) + '</div>'; }   // voz: la letra sin acordes (si la línea era solo de acordes, no se muestra)
-        else h += b.c ? chordLine(b.t, cur, voxOn ? vk : null) : '<div class="pl">' + esc(b.t) + '</div>';
+        blOn = true;
+        if (LY) { var ly = b.t.replace(/\[[^\]]*\]/g, '').replace(/\s+/g, ' ').trim(); if (ly) bl += '<div class="pl">' + esc(ly) + '</div>'; }   // voz: la letra sin acordes (si la línea era solo de acordes, no se muestra)
+        else bl += b.c ? chordLine(b.t, cur, voxOn ? vk : null) : '<div class="pl">' + esc(b.t) + '</div>';
       }
     });
+    blk();
     h += '</div></div>';
 
-    var delta = shift ? ((shift > 0 ? '+' : '') + shift) : 'original';
+    var delta = shift ? ((shift > 0 ? '+' : '') + shift) : 'original', live = !!state.pres;
     var tone = '<button class="tb" data-act="down" aria-label="Bajar medio tono" title="Bajar medio tono (−)">−</button>' +
       '<button class="tb key" data-act="reset" aria-label="Volver al tono original" title="Volver al tono original (0)">' + esc(kn) + '<span class="delta">' + delta + '</span></button>' +
       '<button class="tb" data-act="up" aria-label="Subir medio tono" title="Subir medio tono (+)">+</button>';
     var tools = '<button class="tb txt' + (state.panel === 'tempo' || mt.on ? ' on' : '') + '" data-act="tempo" title="Metrónomo (M)">♩︎<small>Tempo</small></button>' +
       (LY ? '<button class="tb txt" data-act="dar-tono" title="Escucha la nota del tono para entonarte">♪︎<small>Dar tono</small></button>' : '<button class="tb txt" data-act="notas" title="Cómo se escriben los acordes (N)">' + (state.notation === 'abc' ? 'C D E' : '1 4 5') + '<small>Notas</small></button>' +
       '<button class="tb txt' + (state.panel && state.panel !== 'tempo' ? ' on' : '') + '" data-act="panel-open" title="Acordes, grados, escalas y círculo de quintas (R)">♪︎<small>Recursos</small></button>');
-    var nav = navRowHtml(s, !!state.pres);
+    var nav = navRowHtml(s, live);
+    // franja delgada (botones minimizados): el tono, la rayita para deslizar y lo que sigue
+    var mAll = live ? liveIds() : navIds(), mI = mAll.indexOf(s.id), mN = mI >= 0 ? state.byId[mAll[mI + 1]] : (live && mAll.length ? state.byId[mAll[state.pres.pos + 1]] : null);
+    var mini = '<button class="tgrab" data-act="barra" aria-label="Guardar los botones" title="Guardar los botones (desliza hacia abajo)"><i></i></button>' +
+      '<div class="tmini"><button class="tm-k" data-act="barra" aria-label="Abrir los botones"><b class="serif">' + esc(kn) + '</b>' + (shift ? '<small>' + delta + '</small>' : '') + '</button>' +
+      '<button class="tm-g" data-act="barra" aria-label="Abrir los botones" title="Desliza hacia arriba o toca para abrir los botones"><i></i></button>' +
+      (mN ? '<button class="tm-n" data-act="' + (live ? 'pres-next' : 'nav-next') + '" aria-label="Canto siguiente: ' + esc(mN.titulo) + '"><span class="serif">' + esc(mN.titulo) + '</span> ▸</button>' :
+        live ? '<span class="tm-n mut">' + (mI >= 0 ? 'Último canto' : '') + '</span>' : '<button class="tm-n" data-act="escenario">En vivo ▸</button>') + '</div>';
+    var qkt = LY ? '' : qkHtml('tl');   // con los botones minimizados, Entrar, Escalas, Progresión y Círculo se abren junto con los demás
     if (state.pres) {
       // en vivo: arriba el siguiente canto, bien grande y lejos del + y el −; abajo el tono y las herramientas
-      h += '<div class="tools live"><div class="wrap"><div class="trow nav">' + nav + '</div><div class="trow">' + tone + tools + '</div></div></div>';
-    } else h += '<div class="tools' + (nav ? ' nav' : '') + '"><div class="wrap">' + (nav ? '<div class="trow nav">' + nav + '</div>' : '') + '<div class="trow">' + tone + tools + '<button class="tb txt" data-act="escenario" title="Letra grande y sigue la lista del domingo (E)">▶︎<small>En vivo</small></button></div></div></div>';
+      h += '<div class="tools live">' + mini + '<div class="wrap"><div class="trow nav">' + nav + '</div>' + qkt + '<div class="trow">' + tone + tools + '</div></div></div>';
+    } else h += '<div class="tools' + (nav ? ' nav' : '') + '">' + mini + '<div class="wrap">' + qkt + (nav ? '<div class="trow nav">' + nav + '</div>' : '') + '<div class="trow">' + tone + tools + '<button class="tb txt" data-act="escenario" title="Letra grande y sigue la lista del domingo (E)">▶︎<small>En vivo</small></button></div></div></div>';
     if (state.panel && (!LY || state.panel === 'tempo')) { state.from = { id: s.id }; h += panelHtml(s, shift); }
     else if (state.cinta && !LY) h += cintaHtml(s, shift);
     if (state.pres) h += presBar(s);
     else if (state.stage) h += '<button class="stage-exit" data-act="salir-escenario">Salir</button>';
     return h;
+  }
+  // vientos: ¿es pura letra? Un renglón con notas sueltas (C# D E…) o con una indicación (Nota:, Sube de tono, Solo de…, x4, 2 vueltas) nunca se esconde en la guía
+  function isLyric(b) {
+    if (b.k !== 'line' || b.c) return false;
+    var t = b.t, one = t.split(/[\s,()–—-]+/).filter(function (w) { return /^[^\wáéíóúñ]*[A-G](?:#|♯|b|♭)?[^\wáéíóúñ]*(?:x\d+)?$/.test(w); });
+    if (/(^|[^A-Za-zÁÉÍÓÚÑáéíóúñ])[A-G](#|♯|♭)/.test(t) || one.length >= 3) return false;
+    return !/^\W*nota\b|tono|se repite|repetir|\bx\s?\d|\d\s?x\b|\bvueltas?\b|\bvta|^\W*s[oó]lo (de |trompeta|sax|viol)|\b(primera|segunda|tercera) voz\b|\d\s?.?ª|^\W*(inicia|termina|para terminar|entra)\b|^\W*(pre\W*)?(coro|bater[ií]a|estrofa|puente|intro\w*|final|instrumental|melod[ií]a|voz coro|bajo|guitarra|viol[ií]n|piano|teclado|sax\w*|trompeta)\W*(\(.*)?$|voz coro con|:\s*$/i.test(t);
+  }
+  // vientos: varios renglones de pura letra en uno solo: las primeras y las últimas palabras (las que avisan que ya entran las notas)
+  function guideHtml(run) {
+    var cl = function (t) { return t.replace(/\/{2,}/g, ' ').replace(/\s+/g, ' ').trim(); }, ls = run.map(cl).filter(Boolean);
+    if (!ls.length) return '';
+    if (ls.length === 1) return '<div class="vg">' + esc(ls[0]) + '</div>';
+    var a = ls[0].split(' ').slice(0, 5).join(' ').replace(/[,.;:]+$/, ''), z = ls[ls.length - 1].split(' ').slice(-5).join(' ');
+    return '<details class="vg"><summary title="Toca para ver la letra completa de esta parte"><span class="va">' + esc(a) + '</span><span class="vz">… ' + esc(z) + '</span></summary>' + run.map(function (t) { return '<div class="vgl">' + esc(t) + '</div>'; }).join('') + '</details>';
   }
   // cada acorde se puede tocar: abre la ayuda de piano (el nombre real va en data-chord, aunque se vean números)
   function chordEl(shown, raw, kx, dm) {
@@ -2805,8 +3041,8 @@
   /* --- botón «?»: explica la pantalla o la pestaña que se está viendo, para no llenar de texto cada página --- */
   var HELP = {
     inicio: ['Himnario', 'Aquí están todos los cantos con letra y acordes.', ['Escribe en el buscador para encontrar un canto por su nombre o por una frase de su letra.', 'La lista empieza vacía: elige Alabanza, Adoración o Lista, y un tono (la nota y Mayor o Menor), o escribe una palabra. Con «Todos» ves el himnario completo.', '«Armar la lista» prepara la lista del domingo: fecha, cantos y orden.', '☰ Menú abre las listas, el metrónomo, los recursos y el círculo de quintas.', 'Toca un canto para abrirlo. En la vista Lista, toca ★ para quitarlo.']],
-    cancion: ['Dentro de un canto', 'La letra con acordes, lista para tocar.', ['− y + suben o bajan medio tono. Si abriste el canto desde la lista del domingo, el tono se guarda ahí; en el himnario es temporal.', 'Toca un acorde para ver sus notas y cómo tocarlo en piano, guitarra, bajo, sax tenor o trompeta.', '«Voz» guarda el tono de hombre y el de mujer.', 'Entrar: cómo pasar de este canto al siguiente.', 'Escalas y Progresión: abren una cinta delgada abajo, con las notas o los acordes del tono, sin tapar la letra.', 'Círculo: el círculo de quintas.', 'Tempo es el metrónomo. Notas cambia los acordes entre letras y números.', 'Recursos: acordes, escalas, jazz, círculo, tempo y entrar, en un panel.', 'En vivo: letra grande, pantalla encendida y el siguiente canto de la lista.', 'Aa: tamaño del texto y modo claro u oscuro.']],
-    vivo: ['Modo en vivo', 'Pensado para tocar sin salir de la pantalla.', ['El botón grande «Siguiente» pasa al canto que sigue; Anterior regresa.', 'Con teclado o pedal: flechas y espacio bajan la página y, al llegar al final, pasan de canto. Las teclas [ y ] cambian de canto.', '«Buscar canto» salta a cualquier canto de la lista.', 'Abajo están − y + (tono), Tempo, Notas y Recursos.', 'La fila de arriba tiene Entrar, Escalas, Progresión y Círculo.', '✕ Salir regresa al canto normal.']],
+    cancion: ['Dentro de un canto', 'La letra con acordes, lista para tocar.', ['− y + suben o bajan medio tono. Si abriste el canto desde la lista del domingo, el tono se guarda ahí; en el himnario es temporal.', 'Toca un acorde para ver sus notas y cómo tocarlo en piano, guitarra, bajo, sax tenor o trompeta.', '«Más», junto al título, abre lo demás: ver acordes o melodía, partitura, voces y autor.', 'En el celular los botones de abajo se guardan solos: desliza la franja hacia arriba (o tócala) para abrirlos.', '«Voz» (en Más) guarda el tono de hombre y el de mujer.', 'Entrar: cómo pasar de este canto al siguiente.', 'Escalas y Progresión: abren una cinta delgada abajo, con las notas o los acordes del tono, sin tapar la letra.', 'Círculo: el círculo de quintas.', 'Tempo es el metrónomo. Notas cambia los acordes entre letras y números.', 'Recursos: acordes, escalas, jazz, círculo, tempo y entrar, en un panel.', 'En vivo: letra grande, pantalla encendida y el siguiente canto de la lista.', 'Aa: tamaño del texto y modo claro u oscuro.']],
+    vivo: ['Modo en vivo', 'Pensado para tocar sin salir de la pantalla.', ['El botón grande «Siguiente» pasa al canto que sigue; Anterior regresa.', 'Con teclado o pedal: flechas y espacio bajan la página y, al llegar al final, pasan de canto. Las teclas [ y ] cambian de canto.', 'La lupa (Buscar canto) salta a cualquier canto de la lista.', 'A− y A+ hacen la letra más chica o más grande; se queda guardado.', 'En el celular los botones de abajo se guardan solos: desliza la franja hacia arriba para abrirlos.', 'Abajo están − y + (tono), Tempo, Notas y Recursos.', 'La fila de arriba tiene Entrar, Escalas, Progresión y Círculo.', '«Más», junto al título, muestra la intro del canto y las demás opciones.', '✕ Salir regresa al canto normal.']],
     lista: ['Lista del domingo', 'Los cantos de este domingo, en orden.', ['Van por parte: alabanza, adoración y ofrendas.', 'Entre cada dos cantos, «Cambio de tono» ayuda a pasar de uno al otro.', '«Presentar la lista» abre el modo en vivo.', '⤴ comparte la lista y «Guardar en listas anteriores» la archiva.', '«Armar lista» es para agregar cantos uno por uno.']],
     practica: ['Práctica', 'Un lugar para practicar e improvisar en cualquier tono.', ['Elige el tono arriba y enciende el pad: suena una nota larga y suave de fondo. Puedes cambiar su volumen y su tipo (Base, Acorde o Suave).', 'Progresiones: elige una y toca «Tocar en bucle». Cada acorde dura 4 tiempos, el pad cambia solo y ves el acorde que suena, sus notas y la escala que va con él.', 'Escalas y Modos: las del tono que elegiste, con ▶ para escucharlas.', 'Vientos: elige trompeta B♭ o sax alto E♭ y te muestra el tono, las notas de cada acorde y la escala ya transpuestos, más ideas de figuras.', 'Círculo y Consejos: apoyo para decidir hacia dónde moverte y cómo practicar.', 'Al salir de esta pantalla el pad se apaga solo.']],
     armar: ['Armar la lista', 'Prepara la lista del domingo paso a paso.', ['Elige la fecha arriba.', 'En cada parte (alabanza, adoración, ofrendas) toca «Agregar» y busca el canto. Puedes agregar varios seguidos y tocar «Listo».', 'Dentro de cada parte, ↑ y ↓ cambian el orden y ✕ quita el canto.', '«Ver la lista completa» abre la lista para ajustar tonos y presentarla.']],
@@ -2828,7 +3064,7 @@
   function EXP_P(k) { return EXP[k] ? EXP[k][1] : ''; }
   if (VI) {
     HELP.inicio = ['Cantos para vientos', 'Las melodías de los compendios de saxofón, con su letra.', ['Elige tu instrumento arriba: sax alto (Mi♭) o trompeta (Si♭). Las notas se escriben para ese instrumento. «Concierto» muestra el sonido real, para piano, flauta o violín.', 'El tono que se ve en cada canto es el de la banda (sonido real). Dentro del canto, «lees en…» dice el tono que te toca leer.', 'Júbilo, Adoración y Ministración son los tres compendios.', 'Toca un canto para abrirlo. Con ☰ Menú están las listas, el metrónomo y los recursos.']];
-    HELP.cancion = ['Dentro de un canto', 'Las notas de la melodía, colocadas sobre la letra donde entran.', ['La etiqueta con tu instrumento cambia entre sax alto, trompeta y concierto; las notas se vuelven a escribir solas.', '− y + suben o bajan medio tono y las notas se transponen.', '«Notas» cambia entre letras (A B C) y números de grado (1 2 3).', 'Los signos que acompañan a las notas (_, ´, x4) son los del compendio original.', 'Tempo es el metrónomo. En vivo: letra grande y el siguiente canto de la lista.']];
+    HELP.cancion = ['Dentro de un canto', 'Las notas de la melodía, colocadas sobre la letra donde entran.', ['La etiqueta con tu instrumento cambia entre sax alto, trompeta y concierto; las notas se vuelven a escribir solas.', '− y + suben o bajan medio tono y las notas se transponen.', 'Primero las notas: la pura letra se junta en una línea de guía (cómo empieza y cómo termina la parte); tócala para abrirla. En «Más» puedes ver toda la letra.', 'En «Más» también eliges 1.ª, 2.ª o 3.ª voz: la 2.ª es la tercera de arriba y la 3.ª la quinta, dentro del tono.', 'En el celular los botones de abajo se guardan solos: desliza la franja hacia arriba para abrirlos.', '«Notas» cambia entre letras (A B C) y números de grado (1 2 3).', 'Los signos que acompañan a las notas (_, ´, x4) son los del compendio original.', 'Tempo es el metrónomo. En vivo: letra grande y el siguiente canto de la lista.']];
   }
   function helpLegend(tag) {
     var h = '';
@@ -3037,10 +3273,11 @@
   function svgIco(p) { return '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">' + p + '</svg>'; }
   var ICO_ENTRAR = svgIco('<path d="M3 12h11"/><path d="M10 7l5 5-5 5"/><path d="M19 5v14"/>');
   var ICO_ESC = svgIco('<path d="M3 19h4v-4h4v-4h4V7h5"/>');
+  var ICO_LADO = svgIco('<rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M9.5 4.5v15"/>');
   var ICO_PROG = svgIco('<path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 4v4.5h-4.5"/>');
   function qkHtml(fix) {
     function b(act, ico, lbl, on, ttl) { return '<button class="qkb' + (on ? ' on' : '') + '" data-act="' + act + '" title="' + ttl + '" aria-label="' + ttl + '">' + ico + '<small>' + lbl + '</small></button>'; }
-    return '<div class="qk' + (fix ? ' fix' : '') + '">' +
+    return '<div class="qk' + (fix === true ? ' fix' : fix ? ' ' + fix : '') + '">' +
       b('entrada', ICO_ENTRAR, 'Entrar', state.panel === 'pasar', 'Cómo entrar: pasar de este canto al siguiente') +
       b('cinta-escalas', ICO_ESC, 'Escalas', state.cinta === 'escalas', 'Escalas para improvisar, en una cinta que no tapa la letra') +
       b('cinta-nuevo', ICO_PROG, 'Progresión', state.cinta === 'nuevo', 'Progresiones para un cántico nuevo, en una cinta que no tapa la letra') +
@@ -3565,23 +3802,24 @@
   function liveIds() { return state.pres && state.pres.vl ? (state.vlist || []).map(function (x) { return x.id; }) : orderedList(); }
   // modo en vivo: letra grande, pantalla encendida y siguiente canto según la lista; se puede empezar desde cualquier canto
   function liveStart(id, vl) {
-    state.pres = { pos: 0, vl: !!vl }; state.stage = true;
+    state.pres = { pos: 0, vl: !!vl }; state.stage = true; state.hdLive = false; state.barOpen = false;
     var all = liveIds(), i = all.indexOf(Number(id)); state.pres.pos = i >= 0 ? i : 0;
-    if (!state.prevSize) { state.prevSize = state.size; if (state.size < 22) state.size = 22; }
+    if (!state.prevSize) { state.prevSize = state.size; var minS = window.innerWidth >= 700 ? 19 : 22; if (state.size < minS) state.size = minS; }   // tableta: más chica que en el celular; en horizontal se ajusta sola a las dos páginas
     wakeOn(); goReplace('/c/' + id + (vl ? '/v' : '/l'));
     warmAsk(warmKey(id, vl));
   }
-  function presCleanup() { state.pres = null; state.stage = false; if (state.prevSize) { state.size = state.prevSize; state.prevSize = 0; } wakeOff(); }
+  function presCleanup() { state.pres = null; state.stage = false; state.hdLive = false; if (state.prevSize) { state.size = state.prevSize; state.prevSize = 0; } wakeOff(); }
   function presEnd() { presCleanup(); go('/lista'); }
   function presMove(d) {
     var all = liveIds(), r = route(), cur = all.indexOf(Number(r.id)), pos = cur >= 0 ? cur : state.pres.pos, t;
     t = cur >= 0 ? pos + d : (d > 0 ? pos + 1 : pos);
     if (t < 0 || t >= all.length) { toast(d > 0 ? 'Fin de la lista' : 'Inicio de la lista'); return; }
-    state.pres.pos = t; goReplace('/c/' + all[t] + (state.pres.vl ? '/v' : '/l'));
+    state.pres.pos = t; state.hdLive = false; goReplace('/c/' + all[t] + (state.pres.vl ? '/v' : '/l'));
   }
   // pedal o tecla "siguiente": primero baja la página; al llegar al final pasa al siguiente canto
   function presKey(dir) {
     if (!VI && G0 === 'bateria') { drumLiveMove(dir); return; }
+    if (document.body.classList.contains('pg2') && state.pgS && state.pgS.n > 1) { if (!pgMove(dir)) presMove(dir); return; }   // doble página: primero se pasa de hoja, y al final, de canto
     var el = document.scrollingElement || document.documentElement, vh = window.innerHeight, max = el.scrollHeight - vh;
     if (dir > 0 && el.scrollTop < max - 8) { window.scrollBy({ top: vh * 0.8, behavior: 'smooth' }); return; }
     if (dir < 0 && el.scrollTop > 8) { window.scrollBy({ top: -vh * 0.8, behavior: 'smooth' }); return; }
@@ -3591,7 +3829,8 @@
     var all = liveIds(), i = all.indexOf(s.id);
     return '<div class="presbar"><button class="pb-x" data-act="salir-escenario" aria-label="Salir del modo en vivo">✕︎ Salir</button>' +
       '<div class="pb-t"><b>' + (i >= 0 ? (i + 1) + ' de ' + all.length : 'Fuera de la lista') + '</b><small>' + esc(state.pres.vl ? 'Lista anterior' : secName(secOf(s.id))) + ' · en vivo</small></div>' +
-      '<button class="pb-s" data-act="pres-jump">Buscar canto</button><button class="pb-h" data-help="page" aria-label="Ayuda: qué es esto" title="Ayuda">?</button></div>' + qkHtml(true);
+      '<span class="pb-z"><button data-act="lz-menos" aria-label="Letra más chica" title="Letra más chica">A−</button><button data-act="lz-mas" aria-label="Letra más grande" title="Letra más grande">A+</button></span>' +
+      '<button class="pb-s" data-act="pres-jump" aria-label="Buscar canto" title="Buscar canto">' + svgIco('<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>') + '<span>Buscar canto</span></button><button class="pb-h" data-help="page" aria-label="Ayuda: qué es esto" title="Ayuda">?</button></div>' + qkHtml(true);
   }
   function prow(s, num) {
     return '<button class="prow" data-pjump="' + s.id + '"><span class="pn">' + num + '</span><span class="name serif">' + esc(s.titulo) + '</span><span class="tone">' + esc(keyTxt(kStart(s, shiftOf(s.id)))) + '</span></button>';
@@ -3804,19 +4043,49 @@
       '<div class="lbl">Separación entre letras</div>' + opts('lsp', String(state.lsp), [['0', 'Normal'], ['1', 'Amplia'], ['2', 'Más amplia'], ['3', 'Máxima']]) +
       '<div class="lbl">Separación entre renglones</div>' + opts('lgap', String(state.lgap), [['0', 'Normal'], ['1', 'Amplia'], ['2', 'Más amplia']]) +
       '<p class="mut" style="font-size:13px;margin:-6px 0 14px">Abre la letra sin mover los acordes: cada uno queda sobre su sílaba.</p>' +
-      '<div class="lbl">Modo</div>' + opts('tema', state.theme, [['dark', 'Nocturno'], ['light', 'Claro'], ['auto', 'Automático']]) +
+      '<div class="lbl">Modo</div>' + opts('tema', state.theme, THEMES) +
       '<div class="lbl">Renglones</div>' + opts('fit', state.fit ? '1' : '0', [['1', 'Ajustar al ancho'], ['0', 'Partir renglones']]) +
       '<p class="mut" style="font-size:13px;margin:-6px 0 14px">Ajustar al ancho reduce un poco la letra para que cada renglón quepa entero y los acordes queden siempre sobre su sílaba.</p>' +
+      '<button class="btn ghost" style="width:100%;margin-bottom:10px" data-apar>Más apariencia: acento, interfaz y doble página</button>' +
       '<button class="btn" style="width:100%;margin-bottom:10px" data-escenario>Modo en vivo</button><p class="mut" style="font-size:13px;margin:0 0 6px">Letra grande, pantalla siempre encendida y botón para pasar al siguiente canto de la lista.</p><button class="btn ghost close" data-close>Cerrar</button>');
     b.addEventListener('click', function (e) {
       var t = e.target, a;
       if ((a = t.getAttribute('data-sz'))) { state.size = Math.max(13, Math.min(30, state.size + parseInt(a, 10))); save(); b.remove(); render(); sheetTexto(); }
       else if ((a = t.getAttribute('data-lsp'))) { state.lsp = +a; save(); b.remove(); render(); sheetTexto(); }
       else if ((a = t.getAttribute('data-lgap'))) { state.lgap = +a; save(); b.remove(); render(); sheetTexto(); }
-      else if ((a = t.getAttribute('data-tema'))) { state.theme = a; save(); b.remove(); render(); sheetTexto(); }
+      else if ((a = t.getAttribute('data-tema'))) { setAp('tema', a); save(); b.remove(); render(); sheetTexto(); }
       else if ((a = t.getAttribute('data-fit'))) { state.fit = a === '1'; save(); b.remove(); render(); sheetTexto(); }
+      else if (t.hasAttribute('data-apar')) { b.remove(); sheetApariencia(); }
       else if (t.hasAttribute('data-escenario')) { b.remove(); doAct('escenario', route().id); }
       else if (t.hasAttribute('data-close')) b.remove();
+    });
+  }
+  /* apariencia: modo, acento del libro de marca, tamaño de la interfaz, letra del canto y vista en vivo; todo se ve al momento y se guarda solo */
+  function sheetApariencia() {
+    var sw = function (c, t) { return '<span class="asw ' + c + '"></span>' + t; };
+    var prev = '<div class="aprev"><div class="eyebrow">Vista previa</div><div class="serif aprev-t">Tu <i>canto</i></div><div class="sec">Coro</div><div class="songbody" style="--bfs:18px"><div class="ln"><span class="wd"><span class="sg"><span class="c">Am</span><span class="w">La voz de mi amado</span></span></span></div><div class="ln"><span class="wd"><span class="sg"><span class="c">F</span><span class="w">Ya viene saltando</span></span></span></div></div></div>';
+    var b = sheet('<h2>Apariencia</h2>' + prev +
+      '<div class="lbl">Modo</div>' + opts('tema', state.theme, THEMES) +
+      '<div class="lbl">Acento</div>' + opts('acc', state.acc, [['', sw('', 'Sin acento')], ['vino', sw('vino', 'Vino')], ['azul', sw('azul', 'Azul noche')]]) +
+      '<p class="mut ap-n">El libro de marca es negro y blanco: el acento es opcional y solo marca etiquetas, filetes y números.</p>' +
+      '<div class="lbl">Tamaño de la interfaz</div>' + opts('ui', state.ui, [['auto', 'Automático'], ['s', 'Compacta'], ['m', 'Normal'], ['l', 'Amplia']]) +
+      '<p class="mut ap-n">Automático usa la compacta en tableta y la normal en el celular.</p>' +
+      '<div class="lbl">Letra de los cantos</div>' + opts('sfont', state.sfont, [['sans', 'Arial'], ['serif', 'Georgia']]) +
+      '<div class="lbl">Botones del canto</div>' + opts('bar', state.bar, [['auto', 'Automático'], ['full', 'Siempre a la vista'], ['min', 'Minimizados']]) +
+      '<p class="mut ap-n">Automático: en el celular quedan en una franja delgada y se abren al deslizar hacia arriba.</p>' +
+      '<div class="lbl">En vivo en tableta</div>' + opts('vmode', state.vmode, [['auto', 'Automático'], ['1', 'Una página'], ['2', 'Doble página']]) +
+      '<p class="mut ap-n">Automático: doble página con la tableta en horizontal y una sola en vertical. Con doble página se pasa de hoja deslizando o con las flechas.</p>' +
+      '<button class="btn ghost" style="width:100%;margin-bottom:10px" data-txt>Tamaño y separación de la letra</button><button class="btn close" data-close>Listo</button>');
+    b.addEventListener('click', function (e) {
+      var t = e.target.closest ? e.target.closest('button') : null; if (!t) return;
+      if (t.hasAttribute('data-close')) { b.remove(); return; }
+      if (t.hasAttribute('data-txt')) { b.remove(); sheetTexto(); return; }
+      var k = ['tema', 'acc', 'ui', 'sfont', 'vmode', 'bar'].filter(function (x) { return t.hasAttribute('data-' + x); })[0]; if (!k) return;
+      var v = t.getAttribute('data-' + k);
+      setAp(k, v); if (k === 'tema') save();
+      [].forEach.call(t.parentNode.children, function (x) { x.classList.toggle('on', x === t); });
+      applyTheme();
+      if (k === 'ui' || k === 'sfont' || k === 'vmode' || k === 'bar') render();
     });
   }
   // actualización a la fuerza: baja de nuevo la app saltándose cualquier copia vieja (del teléfono y del navegador), borra las copias guardadas y se reinicia
@@ -3842,7 +4111,7 @@
     }).catch(function () { back('No se pudo actualizar. Intenta otra vez'); });
   }
   function sheetAjustes() {
-    var b = sheet('<h2>Ajustes</h2><div class="lbl">Modo</div>' + opts('tema', state.theme, [['dark', 'Nocturno'], ['light', 'Claro'], ['auto', 'Automático']]) + '<div class="lbl">Versión de la app</div><div class="ver-row">Tienes la <b>v' + APP_VER + '</b> <span class="ver-msg" data-vermsg>Comprobando…</span></div><button class="btn" data-actualizar>Actualizar la app</button><p class="mut ver-help">Si algo no carga bien o ves una versión vieja, toca aquí: borra las copias guardadas de la app, baja lo último de internet y se reinicia sola. Tus cantos, tu lista y tus ajustes se quedan.</p><button class="btn ghost close" data-close>Cerrar</button>');
+    var b = sheet('<h2>Ajustes</h2><div class="lbl">Modo</div>' + opts('tema', state.theme, THEMES) + '<button class="btn ghost" style="width:100%;margin:-4px 0 6px" data-apar>Apariencia: acento, interfaz y letra</button><div class="lbl">Versión de la app</div><div class="ver-row">Tienes la <b>v' + APP_VER + '</b> <span class="ver-msg" data-vermsg>Comprobando…</span></div><button class="btn" data-actualizar>Actualizar la app</button><p class="mut ver-help">Si algo no carga bien o ves una versión vieja, toca aquí: borra las copias guardadas de la app, baja lo último de internet y se reinicia sola. Tus cantos, tu lista y tus ajustes se quedan.</p><button class="btn ghost close" data-close>Cerrar</button>');
     // compara con la versión publicada (sw.js, siempre pidiéndolo a internet)
     var vm = b.querySelector('[data-vermsg]'), vb = b.querySelector('[data-actualizar]');
     fetch((VI ? '../' : '') + 'sw.js?v=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.text() : Promise.reject(); }).then(function (txt) {
@@ -3856,7 +4125,8 @@
       if (t.hasAttribute('data-actualizar')) {
         hardUpdate(t);
       }
-      else if ((a = t.getAttribute('data-tema'))) { state.theme = a; save(); b.remove(); render(); sheetAjustes(); }
+      else if ((a = t.getAttribute('data-tema'))) { setAp('tema', a); save(); b.remove(); render(); sheetAjustes(); }
+      else if (t.hasAttribute('data-apar')) { b.remove(); sheetApariencia(); }
       else if (t.hasAttribute('data-borrar')) { if (confirm('¿Borrar los cantos guardados en este dispositivo? Podrás volver a importarlos.')) { LS.del('cantos'); LS.del('ckey'); state.songs = []; state.byId = {}; state.total = 0; b.remove(); render(); } }
       else if (t.hasAttribute('data-close')) b.remove();
     });
@@ -3903,6 +4173,16 @@
     else if (a === 'panel-big') { state.panelBig = !state.panelBig; keepScroll(function () {}); }
     else if (a === 'circ-res') { state.res = { idx: state.ck.minor ? ckMinIdx(state.ck.k) : ckMajIdx(state.ck.k), minor: state.ck.minor }; save(); go('/recursos'); }
     else if (a === 'ajustes') sheetAjustes();
+    else if (a === 'apariencia') sheetApariencia();
+    else if (a === 'barra') barSet(document.body.classList.contains('barmin') && !state.barOpen);
+    else if (a === 'lado') { setAp('side', state.side === 'off' ? 'on' : 'off'); keepScroll(function () {}); }
+    else if (a === 'vlet') { state.vlet = state.vlet === 'toda' ? 'guia' : 'toda'; LS.set('vlet', state.vlet); keepScroll(function () {}); toast(state.vlet === 'toda' ? 'Letra completa' : 'Primero las notas; la letra, de guía'); }
+    else if (a === 'lz-menos' || a === 'lz-mas') {
+      state.lz = Math.max(0.6, Math.min(2, Math.round((state.lz + (a === 'lz-mas' ? 0.1 : -0.1)) * 10) / 10)); LS.set('lz', state.lz);
+      var sEl = document.scrollingElement || document.documentElement, sR = sEl.scrollTop / Math.max(1, sEl.scrollHeight); fitSong(); if (!document.body.classList.contains('pg2')) window.scrollTo(0, sR * sEl.scrollHeight);
+      toast(state.lz === 1 ? 'Letra: tamaño automático' : 'Letra al ' + Math.round(state.lz * 100) + ' %');
+    }
+    else if (a === 'hd-mas') { if (state.stage) state.hdLive = !state.hdLive; else { state.hdOpen = !state.hdOpen; LS.set('hd', state.hdOpen); } keepScroll(function () {}); }
     else if (a === 'otra-app') location.href = VI ? '../' : 'vientos/';
     else if (a === 'instrumento') showChooser(false);
     else if (a === 'vista') {
@@ -4635,14 +4915,39 @@
     if (t.id === 'mslider') { setBpm(+t.value, true); return; }
     if (t.id === 'pq') { var box = $('#pres-res'); if (box) box.innerHTML = searchHtml(t.value); }
   });
-  document.addEventListener('toggle', function (e) { var t = e.target; if (t && t.getAttribute && t.getAttribute('data-trk')) state.trOpen[t.getAttribute('data-trk')] = t.open; }, true);
+  document.addEventListener('toggle', function (e) { var t = e.target; if (t && t.classList && t.classList.contains('vg') && document.body.classList.contains('pg2')) { fitSong(); return; } if (t && t.getAttribute && t.getAttribute('data-trk')) state.trOpen[t.getAttribute('data-trk')] = t.open; }, true);
   document.addEventListener('keydown', function (e) { var t = e.target; if (t && t.classList && t.classList.contains('ck') && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); t.click(); } });
   var wasWide = isWide(), fitT = 0;
   var wasSc = scWidth();
+  // doble página en vivo: deslizar a los lados, tocar las flechas o las teclas
+  document.addEventListener('click', function (e) { var t = e.target && e.target.closest ? e.target.closest('[data-pg]') : null; if (t) pgMove(parseInt(t.getAttribute('data-pg'), 10)); });
+  (function () {
+    var sx = 0, sy = 0, on = false;
+    document.addEventListener('touchstart', function (e) { var t = e.touches && e.touches[0]; on = !!(t && document.body.classList.contains('pg2') && e.target.closest && e.target.closest('.songbody')); if (on) { sx = t.clientX; sy = t.clientY; } }, { passive: true });
+    document.addEventListener('touchend', function (e) {
+      if (!on) return; on = false; var t = e.changedTouches && e.changedTouches[0]; if (!t) return;
+      var dx = t.clientX - sx, dy = t.clientY - sy; if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.5) pgMove(dx < 0 ? 1 : -1);
+    }, { passive: true });
+  })();
+  // botones de abajo: deslizar hacia arriba los abre, hacia abajo los guarda; al seguir leyendo se guardan solos
+  (function () {
+    var y0 = 0, x0 = 0, on = false;
+    document.addEventListener('touchstart', function (e) { var t = e.touches && e.touches[0]; on = !!(t && e.target.closest && e.target.closest('.tools')); if (on) { y0 = t.clientY; x0 = t.clientX; } }, { passive: true });
+    document.addEventListener('touchend', function (e) {
+      if (!on) return; on = false; var t = e.changedTouches && e.changedTouches[0]; if (!t) return;
+      var dy = t.clientY - y0, dx = t.clientX - x0, cerrada = document.body.classList.contains('barmin') && !state.barOpen;
+      if (Math.abs(dy) < 16 || Math.abs(dy) < Math.abs(dx)) return;
+      if (dy < 0 && cerrada) barSet(true); else if (dy > 0 && !cerrada) barSet(false);
+    }, { passive: true });
+    window.addEventListener('scroll', function () { if (state.barOpen && Math.abs(window.scrollY - (state.barY || 0)) > 40) barSet(false); }, { passive: true });
+  })();
+  window.addEventListener('beforeprint', function () { [].forEach.call(document.querySelectorAll('details.vg'), function (d) { d.open = true; }); });
   window.addEventListener('resize', function () {
+    if (state.ui === 'auto') applyTheme();   // al girar la tableta cambia entre interfaz compacta y normal
+    var pgNow = pgOn(); if (pgNow !== document.body.classList.contains('pg2')) { render(); return; }
     var w = isWide(); if (w !== wasWide) { wasWide = w; render(); return; }
     var sw = scWidth(); if (sw !== wasSc) { wasSc = sw; if (route().name === 'partitura') { render(); return; } }
-    measureTools(); clearTimeout(fitT); fitT = setTimeout(fitSong, 120);   // al hacer zoom o girar la pantalla se vuelve a ajustar
+    barUi(); clearTimeout(fitT); fitT = setTimeout(fitSong, 120);   // al hacer zoom o girar la pantalla se vuelve a ajustar
   });
   if (window.matchMedia) { try { window.matchMedia('(prefers-color-scheme: light)').addEventListener('change', function () { if (state.theme === 'auto') applyTheme(); }); } catch (e) {} }
 

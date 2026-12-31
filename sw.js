@@ -1,7 +1,7 @@
 // Cancionero - Area de alabanza. Funciona sin internet.
 // Guarda la app en el telefono la primera vez que se abre. Los cantos NO viajan por aqui: se importan aparte.
 // Con internet siempre se abre lo mas nuevo; sin internet (o si tarda mucho) se abre la copia guardada.
-var VERSION = 'cancionero-v41';
+var VERSION = 'cancionero-v44';
 var SHELL = ['./', 'index.html', 'app.css', 'app.js', 'calentar.js','manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
 var WAIT = 700;   // milisegundos que se espera a internet antes de abrir la copia guardada (con mala señal la app abre al instante y se actualiza detrás para la próxima)
 

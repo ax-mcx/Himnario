@@ -12,6 +12,7 @@
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
+<script>/* apariencia desde el primer cuadro: sin parpadeo al abrir */(function(){try{var d=document.documentElement,g=function(k){return localStorage.getItem(k)},t=g('ap_theme');if(!t){try{t=JSON.parse(g('theme'))}catch(e){}}t=t||'dark';if(t==='auto')t=matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';if(t==='gray'){d.setAttribute('data-paper','gray');t='light'}d.setAttribute('data-theme',t==='light'?'light':'dark');var a=g('ap_acc');if(a==='vino'||a==='azul')d.setAttribute('data-acc',a);var u=g('ap_ui')||'auto';d.setAttribute('data-ui',u==='auto'?(innerWidth>=700?'s':'m'):u);d.setAttribute('data-sfont',g('ap_sfont')==='serif'?'serif':'sans')}catch(e){}})()</script>
 <link rel="stylesheet" href="app.css">
 </head>
 <body>

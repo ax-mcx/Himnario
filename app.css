@@ -196,13 +196,7 @@ button:focus-visible, .search:focus-visible, label.btn:focus-within { outline: 2
   .main .wrap { max-width: 980px; }
   .songbody { --bfs: calc(var(--fs) + 4px); }
 }
-/* escenario en pantallas grandes con mouse (compu, proyector): dos columnas. En iPad y celular (táctil) se queda una sola columna. */
-@media (min-width: 1100px) and (pointer: fine) {
-  body.stage .main .wrap { max-width: 1400px; }
-  body.stage .songbody { column-count: 2; column-gap: 64px; }
-  body.stage .ln, body.stage .pl, body.stage .note-l, body.stage .kc, body.stage .sub-t { break-inside: avoid; }
-  body.stage .sec { break-after: avoid; }
-}
+/* escenario a doble página: ver «En vivo en pantalla horizontal» al final de este archivo */
 
 /* imprimir una hoja de canto */
 @media print {
@@ -939,3 +933,259 @@ body.pres .drlive { padding-top: calc(14px + env(safe-area-inset-top)); }
 .wu .mbig .mstep { min-width: 46px; height: 46px; border-radius: 23px; font-size: 16px; padding: 0; }
 .wu .mbpm { font-size: 54px; }
 .wu .card h2 { margin: 0 0 8px; }
+
+/* ================= v42: apariencia (libro de marca), interfaz compacta en tableta y doble página en vivo ================= */
+/* base fija: negro #111111, blanco y gris claro #F2F2F2; el acento (vino o azul noche) es opcional y solo marca etiquetas, filetes y números */
+:root { color-scheme: dark; }
+[data-theme="light"] { color-scheme: light; }
+html[data-paper="gray"] { --bg: #f2f2f2; --card: #ffffff; --cardl: #dadada; --line: #bbbbbb; --btn: #e6e6e6; }
+html[data-acc="vino"] { --ac: #C0566A; }
+html[data-acc="azul"] { --ac: #7FA0DB; }
+html[data-theme="light"][data-acc="vino"] { --ac: #6E1F2D; }
+html[data-theme="light"][data-acc="azul"] { --ac: #1F2F4D; }
+html[data-acc] .eyebrow:before { content: ""; display: inline-block; width: 22px; height: 2px; background: var(--ac); vertical-align: middle; margin: -2px 10px 0 0; }
+html[data-acc] .sec { border-left: 2px solid var(--ac); padding-left: 9px; }
+html[data-acc] .item .num { color: var(--ac); }
+html[data-acc] .row.cur { box-shadow: inset 3px 0 0 var(--ac); }
+html[data-acc] .kc:before, html[data-acc] .kc:after { border-top-color: var(--ac); }
+html[data-acc] input[type=range] { accent-color: var(--ac); }
+html[data-acc] .pgnav span { color: var(--ac); }
+/* letra de los cantos: Arial o Georgia (los acordes siempre en Arial negrita) */
+html[data-sfont="serif"] .songbody { font-family: Georgia, Gelasio, 'Times New Roman', serif; }
+html[data-sfont="serif"] .songbody .sg .c { font-family: Arial, 'Liberation Sans', Helvetica, sans-serif; }
+/* hoja de apariencia */
+.sheet .opt button { font-size: 14px; padding: 0 4px; min-width: 0; line-height: 1.15; }
+.asw { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-right: 7px; vertical-align: -1px; border: 1px solid var(--line); }
+.asw.vino { background: #C0566A; border-color: transparent; }
+.asw.azul { background: #7FA0DB; border-color: transparent; }
+html[data-theme="light"] .asw.vino { background: #6E1F2D; }
+html[data-theme="light"] .asw.azul { background: #1F2F4D; }
+.aprev { border: 1px solid var(--cardl); background: var(--card); border-radius: 8px; padding: 14px 16px 10px; margin: 0 0 4px; }
+.aprev-t { font-size: 26px; line-height: 1.1; margin: 4px 0 2px; }
+.aprev .sec { margin: 12px 0 2px; }
+.aprev .songbody .ln { margin-top: 6px; }
+.ap-n { font-size: 12.5px; line-height: 1.4; margin: -6px 0 12px; }
+
+/* interfaz compacta (la que se usa sola en tableta): todo un poco más chico y ordenado */
+html[data-ui="s"] { --side: 320px; }
+html[data-ui="s"] h1 { font-size: 32px; }
+html[data-ui="s"] .song h1, html[data-ui="s"] body.stage .song h1 { font-size: 34px; }
+html[data-ui="s"] .sidein h1, html[data-ui="s"] .side .sidein h1 { font-size: 25px; }
+html[data-ui="s"] .row { min-height: 54px; padding: 9px 0; }
+html[data-ui="s"] .row .name { font-size: 18px; }
+html[data-ui="s"] .row .meta { font-size: 12px; }
+html[data-ui="s"] .sidein .row .name { font-size: 17px; }
+html[data-ui="s"] .tb { min-height: 48px; }
+html[data-ui="s"] .tools.live .trow.nav .tb, html[data-ui="s"] .tools.nav .trow.nav .tb { min-height: 50px; }
+html[data-ui="s"] .tools.live .trow:not(.nav) .tb { min-height: 42px; }
+html[data-ui="s"] .tb.key { font-size: 22px; }
+html[data-ui="s"] .tb.pnav.next b { font-size: 17px; }
+html[data-ui="s"] .btn { min-height: 44px; font-size: 15px; }
+html[data-ui="s"] .chip { padding: 6px 13px; font-size: 13px; }
+html[data-ui="s"] .tag { padding: 7px 13px; font-size: 13px; }
+html[data-ui="s"] .search { height: 44px; font-size: 16px; }
+html[data-ui="s"] .card { padding: 14px 16px; margin: 14px 0; }
+html[data-ui="s"] .songbody { --bfs: calc(var(--fs) + 1px); }
+html[data-ui="s"] .sheet { max-width: 480px; }
+/* interfaz amplia */
+html[data-ui="l"] h1 { font-size: 44px; }
+html[data-ui="l"] .row { min-height: 74px; }
+html[data-ui="l"] .row .name { font-size: 22px; }
+html[data-ui="l"] .tb { min-height: 62px; }
+html[data-ui="l"] .chip { padding: 11px 18px; font-size: 15px; }
+html[data-ui="l"] .tag { padding: 10px 16px; font-size: 15px; }
+html[data-ui="l"] .songbody { --bfs: calc(var(--fs) + 5px); }
+
+/* En vivo con la tableta en horizontal: dos páginas, como un libro abierto. En vertical sigue una sola página. */
+.pgnav { display: flex; align-items: flex-start; justify-content: flex-end; gap: 10px; height: 0; margin: 0; overflow: visible; pointer-events: none; font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: var(--mut); }
+.pgnav[hidden] { display: none; }
+.pgnav > * { transform: translateY(-46px); pointer-events: auto; align-self: flex-start; line-height: 34px; }
+.pgnav button { width: 46px; height: 34px; border: 1px solid var(--line); border-radius: 17px; font-size: 22px; line-height: 1; color: var(--fg); background: var(--btn); }
+.pgnav button:disabled { opacity: .3; }
+body.pg2 .wrap.song, body.pg2 .main .wrap { max-width: 1500px; padding-left: 36px; padding-right: 36px; }
+body.pg2 .songbody { column-count: 2; column-gap: 56px; column-fill: auto; column-rule: .75px solid var(--line); overflow: hidden; }
+body.pg2 .songbody .ln, body.pg2 .songbody .pl, body.pg2 .songbody .note-l, body.pg2 .songbody .kc, body.pg2 .songbody .sub-t, body.pg2 .songbody .gap { break-inside: avoid; -webkit-column-break-inside: avoid; page-break-inside: avoid; }
+body.pg2 .songbody .sec { break-after: avoid; -webkit-column-break-after: avoid; }
+body.pg2 .song { padding-bottom: 10px; }
+body.pg2 .song h1 { font-size: 30px; margin: 2px 0; }
+body.pg2 .tags { margin: 4px 0 6px; }
+body.stage { overscroll-behavior: none; }
+
+/* rendimiento: las filas que no se ven no se dibujan hasta que se acercan */
+.list > li { content-visibility: auto; contain-intrinsic-size: auto 60px; }
+
+/* ================= v43: encabezado del canto en una línea; las notas empiezan enseguida ================= */
+.song { padding-top: 12px; }
+.main .song { padding-top: 20px; }
+.main .song.ph { padding-top: 72px; }
+.hdr h1, .song .hdr h1 { font-size: 26px; line-height: 1.12; margin: 0; }
+.hd { display: flex; flex-wrap: wrap; align-items: center; gap: 7px 8px; margin: 8px 0 0; }
+.hdt { font-size: 14px; margin-right: 4px; white-space: nowrap; }
+.hd .tag { display: inline-flex; align-items: center; min-height: 34px; padding: 0 12px; font-size: 13px; white-space: nowrap; }
+.hd .tag.instt { color: var(--fg); }
+.hdb.on { background: none; color: var(--fg); border-color: var(--fg); }
+.hdm { border-top: .75px solid var(--line); border-bottom: .75px solid var(--line); margin: 12px 0 0; padding: 12px 0 10px; }
+.hdm .qk { margin: 0 0 10px; }
+.hdm .qkb { height: 46px; }
+.hdm .tags { margin: 0; }
+.hdi { font-size: 13px; line-height: 1.4; margin: 10px 0 0; }
+.hdm .ckhint { margin: 8px 0 0; }
+.qk.in { display: none; }
+/* intro y vientos: renglones chicos, sin recuadro */
+.song .notes { background: none; border: 0; border-left: 2px solid var(--cardl); border-radius: 0; padding: 1px 0 1px 10px; margin: 10px 0 0; font-size: 13.5px; line-height: 1.45; }
+.hdv { font-size: 13px; text-decoration: underline; text-underline-offset: 3px; padding: 6px 0; color: var(--fg); }
+.songbody .sec { margin-top: 18px; }
+.songbody > .blk:first-child > .sec:first-child { margin-top: 14px; }
+.songbody .blk > .sec + .sec { margin-top: 2px; }
+.songbody .gap + .blk > .sec:first-child { margin-top: 10px; }
+@media (min-width: 700px) {
+  .hdr h1, .song .hdr h1, html[data-ui="s"] .song .hdr h1 { font-size: 30px; }
+  html[data-ui="l"] .song .hdr h1 { font-size: 38px; }
+  .qk.in { display: flex; gap: 6px; margin: 0; }
+  .qk.in .qkb { flex: none; height: 34px; flex-direction: row; gap: 6px; padding: 0 11px 0 9px; border-radius: 17px; background: none; }
+  .qk.in .qkb svg { width: 17px; height: 17px; }
+  .qk.in .qkb small { font-size: 12.5px; letter-spacing: 0; }
+  .qk.in .qkb.on { background: var(--fg); }
+  .hdm .qk { display: none; }
+  /* en vivo: herramientas en una franja delgada, y título, tono e instrumento en el mismo renglón */
+  .presbar { padding-top: calc(6px + env(safe-area-inset-top)); padding-bottom: 6px; }
+  .presbar button, .presbar .pb-s { height: 40px; }
+  .qk.fix { top: calc(53px + env(safe-area-inset-top)); padding-top: 5px; padding-bottom: 5px; }
+  .qk.fix .qkb { height: 34px; flex-direction: row; gap: 8px; }
+  .qk.fix .qkb svg { width: 18px; height: 18px; }
+  .qk.fix .qkb small { font-size: 12px; }
+  body.pres .song { padding-top: calc(110px + env(safe-area-inset-top)); }
+  body.stage .hdr { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; }
+  body.stage .hdr .hd { margin: 0; }
+  body.stage .hdr h1, html[data-ui="s"] body.stage .song .hdr h1 { font-size: 28px; }
+}
+/* cambio de hoja: vive en el renglón del título y guarda su lugar para que nada se mueva */
+body.pg2 .hdr .pgnav { height: 34px; margin-left: auto; align-items: center; pointer-events: auto; }
+body.pg2 .hdr .pgnav > * { transform: none; }
+body.pg2 .hdr .pgnav[hidden] { display: flex; visibility: hidden; min-width: 1px; }
+/* en vivo con la tableta en horizontal: la barra de abajo en un solo renglón, para dejar más alto a la letra */
+@media (min-width: 1000px) and (orientation: landscape) {
+  body:not(.haspanel) .tools.live .wrap { flex-direction: row; max-width: 1240px; padding-top: 8px; padding-bottom: 8px; gap: 10px; }
+  body:not(.haspanel) .tools.live .trow.nav { flex: 1 1 42%; margin: 0; min-width: 0; }
+  body:not(.haspanel) .tools.live .trow:not(.nav) { flex: 1 1 58%; min-width: 0; }
+  body:not(.haspanel) .tools.live .trow .tb, html[data-ui] body:not(.haspanel) .tools.live .trow:not(.nav) .tb { min-height: 50px; }
+}
+@media print { .hdb, .hdm, .hd .tag, .qk, .pgnav { display: none !important; } }
+/* tableta en vertical: todo el encabezado en un solo renglón */
+@media (min-width: 700px) and (max-width: 999px) {
+  .hd { gap: 6px; }
+  .hd .tag { padding: 0 10px; }
+  .qk.in { gap: 4px; }
+  .qk.in .qkb { padding: 0 8px 0 7px; gap: 4px; }
+  .qk.in .qkb small { font-size: 12px; }
+}
+/* en vivo: título chico también en el celular, columnas a la misma altura, y la intro del canto aparece al abrir «Más» */
+@media (max-width: 699px) { body.stage .song .hdr h1, html[data-ui] body.stage .song .hdr h1 { font-size: 23px; } body.stage .song .hd { margin-top: 6px; } }
+body.pg2 .songbody { margin-top: 8px; }
+body.pg2 .songbody > .blk:first-child > .sec:first-child, body.pg2 .songbody .gap + .blk > .sec:first-child { margin-top: 0; }
+body.stage .hdm ~ .notes { display: block; }
+body.stage .hdm .ckhint { display: none; }
+.drum .ckhint { margin-top: 10px; }
+.pgpad { height: 1px; }
+body.pg2 .pgpad { -webkit-column-break-before: always; break-before: column; }
+body:not(.pg2) .pgpad { display: none; }
+
+/* ================= v44: botones que se guardan, panel que se oculta, partes completas y notas primero ================= */
+/* cada parte del canto (estrofa, coro…) es un bloque: en doble página nunca se corta a la mitad */
+body.pg2 .songbody .blk { break-inside: avoid; -webkit-column-break-inside: avoid; }
+
+/* franja delgada: con los botones guardados queda el tono, la rayita y lo que sigue */
+.tools { touch-action: none; }
+.tmini { display: none; align-items: center; height: 44px; padding: 0 14px; gap: 10px; }
+.tmini button, .tmini .tm-n { height: 44px; display: inline-flex; align-items: center; background: none; color: var(--fg); }
+.tm-k { flex: 1 1 0; justify-content: flex-start; gap: 6px; min-width: 0; }
+.tm-k b { font-weight: 400; font-size: 20px; }
+.tm-k small { font-size: 11px; color: var(--mut); }
+.tm-g { flex: none; width: 84px; justify-content: center; }
+.tm-g i, .tgrab i { display: block; width: 38px; height: 4px; border-radius: 2px; background: var(--mut); opacity: .75; }
+.tm-n { flex: 1 1 0; justify-content: flex-end; gap: 6px; min-width: 0; font-size: 14px; white-space: nowrap; }
+.tm-n .serif { font-size: 15px; overflow: hidden; text-overflow: ellipsis; }
+.tmini span.tm-n { font-size: 12px; color: var(--mut); }
+.tgrab { position: absolute; left: 50%; top: -11px; width: 84px; height: 22px; margin-left: -42px; display: flex; align-items: center; justify-content: center; z-index: 1; background: none; }
+.tgrab i { width: 34px; background: var(--line); opacity: 1; transition: background .15s; }
+@media (hover: hover) { .tgrab:hover i, .tm-g:hover i { background: var(--fg); opacity: 1; } }
+body.barmin:not(.baropen) .tools .tmini { display: flex; }
+body.barmin:not(.baropen) .tools > .wrap, body.barmin:not(.baropen) .tools .tgrab { display: none; }
+.qk.tl { display: none; margin: 0 0 6px; }
+body.barmin .qk.tl { display: flex; gap: 6px; width: 100%; }
+.qk.tl .qkb { height: 44px; border: 0; }
+.qk.tl .qkb.on { background: var(--fg); }
+body.barmin .tools:not(.live):not(.nav) .wrap { flex-direction: column; gap: 0; }
+body.barmin.baropen .tools > .wrap { padding-top: 12px; }
+body.barmin .qk.fix, body.barmin .hdm .qk { display: none; }
+@keyframes bup { from { transform: translateY(16px); opacity: 0; } to { transform: none; opacity: 1; } }
+.bup { animation: bup .22s cubic-bezier(.2, .7, .3, 1); }
+@media (prefers-reduced-motion: reduce) { .bup { animation: none; } }
+body.barmin { --tools-h: 44px; }
+body.barmin .song, body.barmin.pres .song, body.barmin.hasnav .song { padding-bottom: 96px; }
+body.barmin.haspanel .song, body.barmin.haspanel.pres .song { padding-bottom: calc(50vh + 110px); }
+body.barmin.hascinta .song { padding-bottom: 240px; }
+body.barmin.pres .song { padding-top: calc(62px + env(safe-area-inset-top)); }
+@media (min-width: 900px) { body.barmin.haspanel .song, body.barmin.haspanel.pres .song { padding-bottom: 96px; } }
+body.barmin .tmini { max-width: 1240px; margin: 0 auto; }
+body.barmin.pg2.pres .song, body.pg2.pres .song { padding-bottom: 10px; }
+body.pg2 .tools:before { display: none; }
+
+/* en vivo: A− y A+ siempre a la mano, y la barra de arriba más delgada en el celular */
+.presbar .pb-z { display: inline-flex; flex: none; border-radius: 12px; background: var(--btn); overflow: hidden; }
+.presbar .pb-z button { border-radius: 0; width: 42px; padding: 0; font-size: 15px; }
+.presbar .pb-z button + button { font-size: 18px; border-left: .75px solid var(--line); }
+.presbar .pb-s { display: inline-flex; align-items: center; gap: 7px; color: var(--fg); }
+.presbar .pb-s svg { width: 19px; height: 19px; }
+@media (max-width: 699px) {
+  .presbar { padding-top: calc(6px + env(safe-area-inset-top)); padding-bottom: 6px; }
+  .presbar button, .presbar .pb-s, .presbar .pb-h { height: 40px; }
+  .presbar .pb-s { width: 42px; padding: 0; justify-content: center; }
+  .presbar .pb-s span { display: none; }
+  .presbar .pb-h { width: 36px; font-size: 18px; }
+  .pb-t { padding: 0 6px; }
+  .pb-t b { font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .qk.fix { top: calc(53px + env(safe-area-inset-top)); }
+  body.pres .song { padding-top: calc(124px + env(safe-area-inset-top)); }
+}
+
+/* panel de la izquierda: se oculta y el canto usa toda la pantalla */
+.sidebtn { display: none; }
+@media (min-width: 900px) {
+  .sidebtn { display: inline-flex; align-items: center; justify-content: center; margin: 0 auto 0 -10px; color: var(--mut); }
+  body.noside { --side: 0px; }
+  body.noside .side { display: none; }
+  body.noside .split .bar .back { display: inline-flex; }
+  body.noside .sidebtn { margin-right: 6px; }
+  body.noside .split .bar .barr, body.noside .split .bar .wrap > span:last-child { margin-left: auto; }
+}
+
+/* vientos: primero las notas. La letra con adornos se lee en gris debajo de sus notas y la pura letra es una guía de un renglón */
+.vn .ln.chords .c { font-size: 1.06em; }
+/* un renglón de notas más largo que la pantalla pasa a dos líneas con sangría, en vez de achicar todo o salirse */
+.songbody:not(.measure) .ln.chords .wd, .songbody:not(.measure) .ln.chords .sg { max-width: 100%; }
+.songbody:not(.measure) .ln.chords .c { white-space: pre-wrap; padding-left: .9em; text-indent: -.9em; }
+.vn .gap { height: 4px; }
+.vn .ln:not(.chords) .c { font-size: 1em; }
+.vn .ln:not(.chords) .w { color: var(--mut); font-size: .86em; }
+.vn .ln { margin-bottom: calc(5px + var(--lgap, 0px)); }
+.vg { font-size: .8em; line-height: 1.35; color: var(--mut); margin: 3px 0 7px; }
+.vg summary { display: flex; align-items: center; gap: .35em; min-height: 26px; cursor: pointer; list-style: none; white-space: nowrap; }
+.vg summary::-webkit-details-marker { display: none; }
+.vg summary:after { content: ""; flex: none; width: 6px; height: 6px; margin: -3px 0 0 5px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(45deg); }
+.vg[open] summary:after { transform: rotate(225deg); margin-top: 3px; }
+.vg .va { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: clip; }
+.vg .vz { flex: 0 0 auto; max-width: 62%; overflow: hidden; text-overflow: ellipsis; }
+.vg[open] .va, .vg[open] .vz { opacity: .55; }
+.vgl { white-space: pre-wrap; margin: 2px 0 4px; color: var(--fg); }
+
+/* «Más»: ordenado y parejo */
+.hdm .tags { gap: 7px; }
+.hdm .tag { display: inline-flex; align-items: center; min-height: 36px; padding: 0 13px; font-size: 13px; white-space: nowrap; }
+.hdm .voxg { order: -1; flex: 1 1 100%; display: flex; flex-wrap: nowrap; gap: 0; border: 1px solid var(--line); border-radius: 18px; overflow: hidden; }
+.hdm .voxg .tag { flex: 1 1 0; justify-content: center; border: 0; border-radius: 0; min-height: 36px; padding: 0 6px; }
+.hdm .voxg .tag + .tag { border-left: 1px solid var(--line); }
+.hdm .voxg [data-vfall] { flex: 1.5 1 0; }
+@media (min-width: 700px) { .hdm .voxg { flex: 0 1 460px; } }
+@media print { .vg summary { display: none; } .tmini, .tgrab, .sidebtn { display: none !important; } }
+.ln .wd.brk { flex: 0 0 100%; }
