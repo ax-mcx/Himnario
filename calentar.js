@@ -19,7 +19,7 @@
   var out = null, nbuf = null;
   function ctx() {
     var a = B.audio(); if (!a) { B.toast('Este navegador no puede reproducir sonido.'); return null; }
-    if (!out || out.context !== a) { out = a.createGain(); out.gain.value = 1; out.connect(a.destination); nbuf = null; }
+    if (!out || out.context !== a) { out = a.createGain(); out.gain.value = 1.8; var lim = a.createDynamicsCompressor(); lim.threshold.value = -8; lim.knee.value = 6; lim.ratio.value = 14; lim.attack.value = 0.003; lim.release.value = 0.15; out.connect(lim); lim.connect(a.destination); nbuf = null; /* más volumen con límite, para que no sature */ }
     return a;
   }
   function noise(a) { if (!nbuf) { nbuf = a.createBuffer(1, Math.floor(a.sampleRate * 0.15), a.sampleRate); var d = nbuf.getChannelData(0); for (var i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; } return nbuf; }
@@ -54,10 +54,17 @@
     g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.16 * vol, t + 0.04); g.gain.setValueAtTime(0.14 * vol, Math.max(t + 0.05, end - 0.08)); g.gain.exponentialRampToValueAtTime(0.0001, end + 0.06);
     o.start(t); lfo.start(t); o.stop(end + 0.1); lfo.stop(end + 0.1);
   }
+  // guía para la voz: onda con muchos armónicos y una octava arriba suave; así se oye y se distingue la nota aun en las bocinas pequeñas, que casi no reproducen los graves
+  function vg(a, m, t, dur, vel) {
+    var f = 440 * Math.pow(2, (m - 69) / 12), g = a.createGain(), lp = a.createBiquadFilter(), end = t + Math.max(dur, 0.25), k, o, og, sp = [[f, "sawtooth", -6, 0.5], [f, "sawtooth", 6, 0.5], [f * 2, "triangle", 0, 0.45]];
+    lp.type = "lowpass"; lp.frequency.value = Math.min(3200, f * 7); lp.Q.value = 0.3; lp.connect(g); g.connect(out);
+    for (k = 0; k < sp.length; k++) { o = a.createOscillator(); og = a.createGain(); o.type = sp[k][1]; o.frequency.value = sp[k][0]; o.detune.value = sp[k][2]; og.gain.value = sp[k][3]; o.connect(og); og.connect(lp); o.start(t); o.stop(end + 0.15); }
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.42 * vel, t + 0.02); g.gain.setValueAtTime(0.38 * vel, Math.max(t + 0.03, end - 0.1)); g.gain.exponentialRampToValueAtTime(0.0001, end + 0.08);
+  }
   function glide(a, m1, m2, t, dur) {
-    var o = a.createOscillator(), g = a.createGain(), lp = a.createBiquadFilter(); o.type = "sawtooth"; lp.type = "lowpass"; lp.frequency.value = 1800;
+    var o = a.createOscillator(), g = a.createGain(), lp = a.createBiquadFilter(); o.type = "sawtooth"; lp.type = "lowpass"; lp.frequency.value = 2600;
     o.frequency.setValueAtTime(440 * Math.pow(2, (m1 - 69) / 12), t); o.frequency.exponentialRampToValueAtTime(440 * Math.pow(2, (m2 - 69) / 12), t + dur / 2); o.frequency.exponentialRampToValueAtTime(440 * Math.pow(2, (m1 - 69) / 12), t + dur);
-    o.connect(lp); lp.connect(g); g.connect(out); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.22, t + 0.1); g.gain.setValueAtTime(0.22, t + dur - 0.15); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); o.start(t); o.stop(t + dur + 0.05);
+    o.connect(lp); lp.connect(g); g.connect(out); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.42, t + 0.1); g.gain.setValueAtTime(0.42, t + dur - 0.15); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); o.start(t); o.stop(t + dur + 0.05);
   }
 
   /* ---------- reproductor de eventos (piano, viento, voz) y de la batería ---------- */
@@ -345,7 +352,7 @@
     roots.forEach(function (root) {
       if (ex.glide) { (function (tt, rr) { ev.push({ t: tt, f: function (a, T) { glide(a, rr, rr + 7, T, 3.4); } }); })(t, root); t += 4.2; }
       else {
-        ex.p.forEach(function (x) { (function (tt, mm) { ev.push({ t: tt, f: function (a, T) { pn(a, mm, T, ex.step * 0.95, 0.9); } }); })(t, root + x); t += ex.step; });
+        ex.p.forEach(function (x) { (function (tt, mm) { ev.push({ t: tt, f: function (a, T) { vg(a, mm, T, ex.step * 0.95, 0.9); } }); })(t, root + x); t += ex.step; });
         t += 0.9;
       }
     });
